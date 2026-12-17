@@ -1,0 +1,9 @@
+{
+  "name": "drix-panel",
+  "version": "0.1.0",
+  "description": "Panel server ringan (gaya Pterodactyl) - jalankan dengan npx, terus dapat link.",
+  "bin": { "drix-panel": "bin/cli.js" },
+  "files": ["bin", "src", "public", "README.md"],
+  "engines": { "node": ">=16" },
+  "license": "MIT"
+}
