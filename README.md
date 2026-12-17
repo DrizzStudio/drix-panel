@@ -25,7 +25,7 @@ npx drix/panel --tunnel     # dapat link https awam terus
 
 Data disimpan di `~/.drix-panel` (tukar dengan env `DRIX_DATA`).
 
-## Publish supaya `npx drix/panel` jalan
+## Publish supaya `npx DrizzStudio/drix-panel` jalan
 1. Push folder ini ke GitHub repo `drix/panel`
 2. Sesiapa boleh run: `npx drix/panel` (npx tarik terus dari GitHub)
 3. Atau `npm publish` lalu `npx drix-panel`
