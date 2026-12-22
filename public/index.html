@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1318">
+<title>Drix Panel</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<style>
+:root{--bg:#0d1217;--nav:#111820;--panel:#151d26;--panel2:#1a2430;--line:#243040;--tx:#d9e2ec;--mut:#8493a5;--g:#46b870;--g2:#2f9e5a;--gd:rgba(70,184,112,.12);--bad:#ef5350;--warn:#f0a93b;--blue:#4aa3ff;--r:10px;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(900px 480px at 90% -10%,rgba(70,184,112,.08),transparent 60%)}
+::selection{background:rgba(70,184,112,.35)}
+a{color:inherit;text-decoration:none}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:#0b1015;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:#bfe8cf}
+.hide{display:none!important}.mut{color:var(--mut)}
+h1,h2,h3{margin:0}
+
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.95) translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ring{to{transform:scale(2.8);opacity:0}}
+@keyframes blink{50%{opacity:.35}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes toastin{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+.fade{animation:rise .45s var(--ease) both;animation-delay:var(--d,0s)}
+
+/* buttons / forms */
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--tx);border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .15s var(--ease),background .15s,border-color .15s,opacity .15s,box-shadow .15s}
+.btn:hover:not(:disabled){border-color:#35465a;background:#202c3a}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--g2);border-color:var(--g2);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--g);border-color:var(--g);box-shadow:0 6px 18px -8px rgba(70,184,112,.8)}
+.btn.soft{background:var(--gd);border-color:transparent;color:var(--g)}
+.btn.danger{color:var(--bad)}
+.btn.danger:hover:not(:disabled){background:rgba(239,83,80,.1);border-color:rgba(239,83,80,.4)}
+.btn.dsolid{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:5px 11px;font-size:13px}
+.btn.wide{width:100%}
+input,select,textarea{width:100%;background:#0b1015;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;color:var(--tx);outline:0;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--g2);box-shadow:0 0 0 3px rgba(70,184,112,.15)}
+input[type=checkbox]{width:auto;accent-color:var(--g2)}
+textarea{resize:vertical}
+label{display:block;margin:14px 0 6px;color:var(--mut);font-size:12px;font-weight:600;letter-spacing:.03em}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--tx);font-size:14px;font-weight:500;letter-spacing:0;margin:10px 0 0}
+
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.lc{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:30px;text-align:center;animation:pop .55s var(--ease) both;box-shadow:0 30px 60px -30px #000}
+.lc img{width:96px;animation:float 4s ease-in-out infinite}
+.wm{font-weight:900;letter-spacing:.14em;font-size:26px;margin:6px 0 0;font-style:italic;color:#fff}
+.wm b{color:var(--g);font-style:normal}
+.lc p{color:var(--mut);margin:6px 0 18px}.reset-link{display:block;margin-top:14px;color:var(--g);font-size:13px;font-weight:600}.reset-link:hover{text-decoration:underline}
+#lerr{color:var(--bad);min-height:20px;margin:8px 0 4px;font-size:13px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:0 18px;height:56px;background:rgba(17,24,32,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;cursor:pointer;margin-right:14px}
+.brand img{width:30px;height:30px;object-fit:contain}.account-avatar{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--panel2);border:1px solid var(--line);color:var(--g);font-weight:800}.account-avatar:hover{border-color:var(--g)}.account-avatar img{width:100%;height:100%;object-fit:cover}
+.brand span{font-weight:900;letter-spacing:.12em;font-style:italic;font-size:16px;color:#fff}
+.brand span b{color:var(--g);font-style:normal}
+.navlinks a{padding:7px 12px;border-radius:8px;color:var(--mut);font-weight:600;transition:color .15s,background .15s}
+.navlinks a:hover{color:var(--tx);background:var(--panel2)}
+.navlinks a.on{color:var(--g);background:var(--gd)}
+.sp{flex:1}
+.chip{font-size:12px;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.page{max-width:1240px;margin:0 auto;padding:22px 18px 60px;animation:fadein .3s both}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.phead h1{font-size:22px}
+
+/* dot / pill / badge */
+.dot{position:relative;width:9px;height:9px;border-radius:50%;background:#55606d;flex:none;display:inline-block}
+.dot.running{background:var(--g)}
+.dot.running::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--g);animation:ring 1.6s ease-out infinite}
+.dot.stopping{background:var(--warn)}
+.dot.installing,.dot.restoring{background:var(--blue);animation:blink 1s infinite}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:99px;font-size:12px;font-weight:700;background:#1c2631;color:var(--mut);text-transform:capitalize}
+.pill.running{background:var(--gd);color:var(--g)}
+.pill.stopping{background:rgba(240,169,59,.12);color:var(--warn)}
+.pill.installing,.pill.restoring{background:rgba(74,163,255,.12);color:var(--blue)}
+.badge{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;font-weight:700;background:#1c2631;color:var(--mut)}
+.badge.g{background:var(--gd);color:var(--g)}.badge.w{background:rgba(240,169,59,.12);color:var(--warn)}.badge.b{background:rgba(74,163,255,.12);color:var(--blue)}
+
+/* home */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.scard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;cursor:pointer;transition:transform .2s var(--ease),border-color .2s,box-shadow .2s}
+.scard:hover{transform:translateY(-3px);border-color:rgba(70,184,112,.5);box-shadow:0 14px 30px -16px rgba(70,184,112,.35)}
+.sc-h{display:flex;align-items:center;gap:10px}
+.sc-h .nm{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-d{margin:4px 0 10px;min-height:20px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-m{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sc-m span{display:block;font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sc-m b{font-variant-numeric:tabular-nums}
+.empty{grid-column:1/-1;text-align:center;padding:9vh 20px;animation:rise .5s var(--ease) both}
+.empty img{width:90px;opacity:.9;animation:float 4s ease-in-out infinite}
+.empty h3{margin:10px 0 4px}.empty p{margin:0 0 16px;color:var(--mut)}
+
+/* server header + tabs */
+.svh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.svt h1{font-size:22px}.sub{display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:10px 16px;color:var(--mut);font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;transition:color .15s,border-color .2s,background .15s}
+.tab:hover{color:var(--tx);background:rgba(255,255,255,.03)}
+.tab.on{color:var(--g);border-color:var(--g)}
+.tabc{animation:rise .35s var(--ease) both}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.card.pad{padding:18px}
+.card h3{font-size:15px;margin-bottom:12px}
+.card .hint{color:var(--mut);font-size:13px;margin:-6px 0 12px}
+
+/* console */
+.cgrid{display:grid;grid-template-columns:280px 1fr;gap:14px;align-items:start}
+.cstats{display:grid;gap:10px}
+.cgrid{grid-template-columns:minmax(0,1fr)}
+.cstats{grid-template-columns:repeat(5,minmax(0,1fr));grid-row:2}
+.term{grid-row:1}
+.sc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.sl{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.07em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.sv{font-size:18px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;word-break:break-all}
+.bar{height:5px;background:#0b1015;border-radius:99px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--g2),var(--g));transition:width .8s var(--ease)}
+.term{background:#080c10;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;min-width:0}
+.term-h{display:flex;gap:6px;align-items:center;padding:9px 14px;background:#0c1218;color:var(--mut);font-size:12px;border-bottom:1px solid var(--line)}
+.term-h i{width:9px;height:9px;border-radius:50%;background:#2a3846}
+.term-h span{margin-left:8px}
+#con{height:56vh;overflow:auto;padding:12px 14px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#c6e8d3;white-space:pre-wrap;word-break:break-all}
+.cmdrow{display:flex;align-items:center;gap:8px;padding:4px 12px;border-top:1px solid var(--line);background:#0a0f14}
+.cmdrow span{color:var(--g);font-family:ui-monospace,monospace}
+.cmdrow input{background:transparent;border:0;box-shadow:none!important;padding:9px 4px;font-family:ui-monospace,monospace;color:#e6fff0}
+
+/* files */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar .sp{flex:1}
+.fm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px}.fm-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.crumb{flex:1;min-width:150px;color:var(--mut);font-weight:600}
+.network-create{display:flex;justify-content:center;padding:22px 12px}.network-create .btn{min-width:190px;min-height:42px}.network-allocs{max-width:680px;margin:0 auto}.network-alloc{display:flex;align-items:center;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line)}.network-alloc:first-child{border-top:1px solid var(--line)}.network-alloc .ip{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--mut)}.network-alloc .port{font:700 16px ui-monospace,monospace;font-variant-numeric:tabular-nums}.network-alloc .badge{white-space:nowrap}.auto-port{display:flex;gap:8px;align-items:center}.auto-port input{flex:1}
+.crumb a{color:var(--g);cursor:pointer;padding:2px 5px;border-radius:5px}
+.crumb a:hover{background:var(--gd)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);transition:background .15s}
+.row:last-child{border-bottom:0}.row:hover{background:rgba(255,255,255,.025)}
+.row .n{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n[data-act]{cursor:pointer}
+.row .m{color:var(--mut);font-size:12px;white-space:nowrap}
+.ic{width:19px;height:19px;color:var(--g);flex:none}.ic.f{color:#6f8396}.ic svg{width:100%;height:100%}
+.ib{border:0;background:transparent;color:var(--mut);cursor:pointer;border-radius:7px;min-width:30px;height:30px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;font:inherit;transition:background .15s,color .15s}
+.ib:hover{background:var(--panel2);color:var(--g)}.ib.bad:hover{color:var(--bad);background:rgba(239,83,80,.1)}
+.fname{font-family:ui-monospace,monospace;font-size:13px}
+textarea#ed{height:56vh;font:12.5px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.nofile{padding:34px;text-align:center;color:var(--mut)}
+main.drop{outline:2px dashed var(--g2);outline-offset:-8px;background:rgba(70,184,112,.05)}
+
+/* network / lists */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.crow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.crow:last-child{border-bottom:0}.crow .k{width:130px;color:var(--mut);font-size:13px}.crow code{flex:1;overflow:hidden;text-overflow:ellipsis}
+.arow{display:grid;grid-template-columns:1.4fr .7fr 1.6fr auto auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.arow.h{color:var(--mut);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.arow:last-child{border-bottom:0}
+.addf{display:grid;grid-template-columns:1.2fr .7fr 1.5fr auto auto;gap:8px;align-items:end;padding:14px}
+.note{padding:10px 14px;border-radius:8px;background:rgba(74,163,255,.08);border:1px solid rgba(74,163,255,.25);color:#a9d2ff;font-size:13px;margin-bottom:14px}
+.note.g{background:var(--gd);border-color:rgba(70,184,112,.35);color:#c9f0d8}
+.pubrow{display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.pubrow code{font-size:14px;padding:3px 9px}
+.note.w{background:rgba(240,169,59,.08);border-color:rgba(240,169,59,.3);color:#f3cf93}
+.brow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brow:last-child{border-bottom:0}.brow .bi{flex:1;min-width:160px}.brow .bn{font-weight:600}.brow .bm{color:var(--mut);font-size:12px}
+.sch{padding:16px;margin-bottom:12px}
+.sch .st{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.sch .st b{font-size:15px}
+.sch .meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:13px;margin:8px 0}
+.sch .tk{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.var{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.var h4{margin:0 0 2px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.var p{margin:0 0 8px;color:var(--mut);font-size:12px}
+.pre{background:#080c10;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12.5px ui-monospace,monospace;color:#c6e8d3;word-break:break-all;margin-top:6px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:13px}.kv span:nth-child(odd){color:var(--mut)}.kv code{word-break:break-all}
+.ev{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}.ev .d{min-width:0;overflow-wrap:anywhere}.ev .t{color:var(--mut);font-size:12px;text-align:right;white-space:nowrap}
+.cron5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.cron5 small{display:block;color:var(--mut);font-size:11px;margin-bottom:3px}
+.trow2{display:grid;grid-template-columns:1.1fr 1.7fr .6fr auto;gap:6px;margin-bottom:6px;align-items:center}
+
+/* modal / toast */
+.ov{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,6,9,.6);backdrop-filter:blur(4px);animation:fadein .15s both}
+.ov.out{opacity:0;transition:opacity .16s}
+.md{width:100%;max-width:440px;max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 30px 70px -20px #000;animation:pop .3s var(--ease) both}
+.md.wide{max-width:640px}
+.md h3{font-size:18px;margin-bottom:2px}
+.ma{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.opt{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font:inherit;color:var(--tx);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .15s var(--ease)}
+.opt:hover{transform:translateY(-2px);border-color:#35465a}
+.opt.on{border-color:var(--g);background:var(--gd)}
+.opt b{display:block;font-size:13px}.opt small{display:block;color:var(--mut);font-size:11px;line-height:1.3;margin-top:2px}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:grid;gap:8px}
+.toast{background:#1c2733;color:#fff;padding:11px 16px;border-radius:10px;font-weight:600;box-shadow:0 14px 30px -10px #000;border-left:4px solid var(--g);animation:toastin .3s var(--ease) both;transition:opacity .25s,transform .25s;max-width:340px}
+.toast.bad{border-left-color:var(--bad)}.toast.out{opacity:0;transform:translateX(30px)}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#273546;border-radius:9px}
+
+@media(max-width:900px){
+ .cgrid{grid-template-columns:1fr}.cstats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.vgrid{grid-template-columns:1fr}
+ .arow,.addf{grid-template-columns:1fr 1fr}.arow.h{display:none}
+ .trow2{grid-template-columns:1fr 1fr}.cron5{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:560px){.nav{padding:0 12px}.chip{display:none}.page{padding:16px 12px 50px}.sc-m{grid-template-columns:repeat(3,1fr)}.dash-welcome{align-items:flex-start;padding:16px}.account-key{align-items:flex-start}.account-key .btn{flex:none}.profile-row{align-items:flex-start;flex-direction:column}.dash-welcome h1{font-size:19px}.dash-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.dash-stat{padding:11px 9px}.dash-stat .label{font-size:10px}.dash-stat .value{font-size:21px}}
+@media(max-width:560px){.network-create{padding:4px 0 10px}.network-create .btn{width:100%;min-width:0;min-height:38px}.network-allocs{max-width:none}.network-alloc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 11px}.network-alloc .ip{font-size:12px}.network-alloc .port{font-size:14px}.network-alloc .badge,.network-alloc button{grid-row:2;justify-self:start}.network-alloc button{padding:5px 8px;font-size:12px;min-height:32px}.network-alloc button:last-child{justify-self:end}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.tag{background:var(--g2);color:#fff;border-radius:5px;font-size:9px;padding:1px 6px;margin-left:8px;letter-spacing:.1em;font-style:normal;vertical-align:middle}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.ar{display:grid;grid-template-columns:1.7fr 1.3fr 1.1fr 1.5fr .8fr auto;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.ar.ar4{grid-template-columns:2fr 1fr .6fr 1.3fr auto}
+.ar.h{color:var(--mut);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.ar:last-child{border-bottom:0}
+.ustat{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.dash-welcome{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:20px;background:linear-gradient(120deg,rgba(70,184,112,.12),rgba(21,29,38,.92) 48%);border:1px solid var(--line);border-radius:14px}.dash-welcome h1{font-size:22px;overflow-wrap:anywhere}.dash-welcome p{margin:0 0 3px}.dash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:24px}.dash-stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px}.dash-stat .label{color:var(--mut);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.dash-stat .value{font-size:26px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}.account-layout{display:grid;gap:14px;max-width:820px}.profile-row{display:flex;align-items:center;gap:14px}.profile-photo{width:72px;height:72px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);color:var(--g);font-size:25px;font-weight:800;overflow:hidden}.profile-photo img{width:100%;height:100%;object-fit:cover}.account-key{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.account-key .key-info{flex:1;min-width:0}.account-key .key-info b{display:block;overflow-wrap:anywhere}.account-key .key-info small{color:var(--mut)}.api-hint{margin-top:12px;color:var(--mut);font-size:12px;overflow-wrap:anywhere}.api-token{word-break:break-all;user-select:all}
+.big{font-size:26px;font-weight:800;word-break:break-all}
+@media(max-width:900px){.fgrid{grid-template-columns:1fr}.ar,.ar.ar4{grid-template-columns:1fr 1fr}.ar.h{display:none}}
+.frow{display:grid;grid-template-columns:28px 24px 1fr 90px 165px auto;gap:10px;align-items:center;min-height:48px;padding:8px 14px;border-bottom:1px solid var(--line);transition:background .15s}
+.frow:last-child{border-bottom:0}.frow:hover{background:rgba(255,255,255,.025)}.frow.sel{background:var(--gd)}
+.frow.fh{color:var(--mut);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;grid-template-columns:28px 24px 1fr 90px 165px 96px}
+.frow .n{min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.frow .m{color:var(--mut);font-size:12px;white-space:nowrap}
+.frow .acts{display:flex;gap:2px;justify-content:flex-end}
+.frow.fh [data-act=sort]{cursor:pointer}.frow.fh [data-act=sort]:hover{color:var(--tx)}
+.fck{width:16px;height:16px;accent-color:var(--g2);cursor:pointer}
+.fm-tools{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.fm-search{max-width:260px}
+.fm-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin-bottom:10px;background:var(--gd);border:1px solid rgba(70,184,112,.35);border-radius:var(--r);position:sticky;top:64px;z-index:5;backdrop-filter:blur(8px)}
+.fm-bulk .sp{flex:1}
+@media(max-width:700px){.fm-head{align-items:stretch;flex-direction:column}.fm-head .crumb{min-width:0;overflow-x:auto;white-space:nowrap;padding-bottom:2px}.fm-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.fm-actions .btn{min-height:38px;padding:7px 8px}.frow,.frow.fh{grid-template-columns:24px 22px minmax(0,1fr) auto}.frow .sz,.frow .mt{display:none}.frow{gap:7px;padding:8px 9px}.frow .acts .ib{min-width:34px;height:36px}}
+</style>
+<style>
+.admin-tools{display:flex;gap:10px;margin:0 0 12px;max-width:760px}.admin-tools input{flex:1;min-width:0}.admin-tools select{width:auto;min-width:150px}
+/* Administration mobile layout */
+@media(max-width:700px){
+ body.admin-view .nav{height:auto;min-height:56px;padding:8px 12px;gap:8px;flex-wrap:wrap}
+ body.admin-view .nav .brand{margin-right:auto}
+ body.admin-view .nav .navlinks{order:3;flex:0 0 100%;display:flex;gap:4px;overflow-x:auto;white-space:nowrap;padding:2px 0 4px;scrollbar-width:none}
+ body.admin-view .nav .navlinks::-webkit-scrollbar{display:none}
+ body.admin-view .nav .navlinks a{flex:0 0 auto;padding:7px 10px}
+ body.admin-view .nav .sp{display:none}
+ body.admin-view .page{padding:16px 12px 40px}
+ body.admin-view .phead{align-items:flex-start;margin-bottom:14px}
+ body.admin-view .admin-tools{max-width:none;flex-direction:column;gap:8px}
+ body.admin-view .admin-tools select{width:100%;min-width:0}
+ body.admin-view .phead>div:last-child{width:100%}
+ body.admin-view .phead>div:last-child .btn{flex:1}
+ body.admin-view .phead>.btn{margin-left:auto}
+ body.admin-view .ustat{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ body.admin-view .ustat .card.pad{padding:13px}
+ body.admin-view .big{font-size:21px}
+ body.admin-view .ar:not(.h){display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:14px 12px;margin:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);overflow-wrap:anywhere}
+ body.admin-view .ar:not(.h)>:not(:first-child):not(:last-child){display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;font-size:13px}
+ body.admin-view .ar:not(.h)>:nth-child(2)::before{content:"Owner";color:var(--mut);font-size:11px;font-weight:700;flex:0 0 72px}
+ body.admin-view .ar:not(.h)>:nth-child(3)::before{content:"Address";color:var(--mut);font-size:11px;font-weight:700;flex:0 0 72px}
+ body.admin-view .ar:not(.h)>:nth-child(4)::before{content:"Limits";color:var(--mut);font-size:11px;font-weight:700;flex:0 0 72px}
+ body.admin-view .ar.ar4:not(.h)>:nth-child(2)::before{content:"Role"}
+ body.admin-view .ar.ar4:not(.h)>:nth-child(3)::before{content:"Server"}
+ body.admin-view .ar.ar4:not(.h)>:nth-child(4)::before{content:"Created"}
+ body.admin-view .ar:not(.h)>:last-child{display:flex;gap:7px;flex-wrap:wrap;width:100%;padding-top:4px}
+ body.admin-view .ar:not(.h)>:last-child .btn{flex:1;min-width:72px}
+ body.admin-view .fgrid{grid-template-columns:minmax(0,1fr);gap:0}
+ body.admin-view .card.pad{padding:15px}
+ body.admin-view .card.pad[style*=margin-top]{margin-top:10px!important}
+ body.admin-view #f-save{flex:1}
+ body.admin-view #pubnote .pubrow{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center}
+ body.admin-view #pubnote code{grid-column:1/-1;display:block;overflow-wrap:anywhere;white-space:normal}
+ body.admin-view .md{padding:18px;max-height:88dvh}
+ body.admin-view .md .ma{position:sticky;bottom:-18px;background:var(--panel);padding:12px 0 2px}
+}
+@media(max-width:380px){body.admin-view .ustat{grid-template-columns:1fr}body.admin-view .nav .chip{display:none}}
+</style>
+</head>
+<body>
+<div id="login" class="hide">
+  <div class="lc">
+    <img src="/assets/logo.png" alt="Drix">
+    <div class="wm">DRIX <b>PANEL</b></div>
+    <p id="lsub">Sign in with your account email and password</p>
+    <input id="em" type="email" placeholder="Email" autocomplete="username" autofocus style="margin-bottom:10px"><input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+    <div id="lerr"></div>
+    <button id="login-submit" class="btn primary wide" onclick="login()">Sign in</button><a id="reset-link" class="reset-link" href="/reset-password">Forgot your password? Reset password</a>
+    <div id="login-2fa" class="hide"><p>Enter authenticator or recovery code.</p><input id="login-2fa-code" autocomplete="one-time-code" placeholder="6-digit code / recovery code"><button class="btn primary wide" style="margin-top:10px" onclick="submitLogin2fa()">Verify code</button><button class="btn wide" style="margin-top:8px" onclick="cancelLogin2fa()">Back</button></div>
+  </div>
+</div>
+<div id="reset" class="hide"><div class="lc"><img src="/assets/logo.png" alt="Drix"><h1 style="margin-top:10px">Reset password</h1><p id="reset-help">Enter your account email. If it is registered, a reset link will be sent.</p><div id="reset-request"><input id="reset-email" type="email" autocomplete="email" placeholder="Account email"></div><div id="reset-confirm" class="hide"><input id="reset-new" type="password" autocomplete="new-password" minlength="8" placeholder="New password (at least 8 characters)"><input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="8" placeholder="Confirm new password" style="margin-top:10px"></div><div id="reset-msg" style="min-height:22px;margin:10px 0;color:var(--mut)"></div><button class="btn primary wide" id="reset-submit" onclick="submitReset()">Send reset link</button><a class="reset-link" href="/">Back to sign in</a></div></div>
+
+<div id="app" class="hide">
+  <header class="nav">
+    <a class="account-avatar" id="accountAvatar" href="#/account" aria-label="Account" title="Account"></a>
+    <a class="brand" id="brand" href="#/"><img src="/assets/logo.png" alt=""><span>DRIX<b> PANEL</b></span></a>
+    <nav class="navlinks" id="navlinks"></nav>
+    <div class="sp"></div>
+    <span class="chip" id="sysinfo"></span>
+    <button class="btn sm" onclick="logout()">Log out</button>
+  </header>
+  <main id="main"><div id="view"></div></main>
+</div>
+<div id="toasts"></div>
+
+<script src="/assets/admin.js"></script>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let servers = [], eggs = [], net = null, sysInfo = null, R = { page: 'home' }, es = null, started = false, lastKey = null, tabTimer = null;
+let cwd = '', editing = null, editorText = '', schCache = [];
+const ADMIN = location.pathname.startsWith('/administration');
+if (ADMIN) document.body.classList.add('admin-view');
+let me = null, loginChallenge = '';
+if (ADMIN) { $('#lsub').textContent = 'Administrator sign in'; document.title = 'Admin · Drix Panel'; }
+const TABS = [['console', 'Console'], ['files', 'Files'], ['network', 'Network'], ['databases', 'Database'], ['backups', 'Backups'], ['schedules', 'Schedules'], ['startup', 'Startup'], ['settings', 'Settings'], ['activity', 'Activity']];
+const serverTabs = s => s.minecraft ? [...TABS.slice(0, 1), ['version', 'Version'], ...TABS.slice(1)] : TABS;
+const fmt = n => !n ? '0 B' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : n < 1073741824 ? (n / 1048576).toFixed(0) + ' MB' : (n / 1073741824).toFixed(2) + ' GB';
+const fmtUp = ms => { if (!ms) return '—'; let s = Math.floor(ms / 1000); const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); s %= 3600; const m = Math.floor(s / 60); s %= 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s}s` : `${s}s`; };
+const when = t => t ? new Date(t).toLocaleString("en") : '—';
+const ago = t => { const s = Math.floor((Date.now() - t) / 1000); if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago'; return Math.floor(s / 86400) + ' days ago'; };
+const ICON_DIR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.9c.5 0 1 .2 1.3.6L12 6h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
+const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+const S = () => servers.find(s => s.id === R.id);
+const busy = s => s.status === 'installing' || s.status === 'restoring';
+function addrOf(s) { if (!s.address) return '-'; let ip = s.address.ip; if (ip === '0.0.0.0') ip = (net && net.lan[0]) || 'localhost'; return ip + ':' + s.address.port; }
+
+/* ---------- helpers ---------- */
+const englishMessage = message => {
+  const map = { 'Masukkan URL repo GitHub awam yang sah': 'Enter a valid public GitHub repository URL', 'Name branch tidak sah': 'Invalid branch name', 'Folder mesti laluan relatif dalam fail server': 'Folder must be a relative path inside the server files', 'Server mesti mempunyai sekurang-kurangnya satu port': 'The server must have at least one port', 'Hentikan server dahulu': 'Stop the server first', 'Server sedang installing': 'Server is installing', 'Server sedang restoring': 'Server is restoring', 'Name diperlukan': 'Name is required', 'Email tidak sah': 'Invalid email address', 'Email sudah digunakan': 'Email is already in use', 'Password minimum 8 aksara': 'Password must be at least 8 characters', 'Password semasa salah': 'Current password is incorrect', 'Password semasa diperlukan untuk menukar email': 'Current password is required to change the email', 'Akaun tidak ditemui': 'Account not found', 'Akaun pengguna tidak ditemui': 'User account not found', 'Port tidak sah': 'Invalid port', 'IP tidak tersedia pada mesin ini': 'This IP is unavailable on this machine', 'Perlu akses admin': 'Administrator access required', 'Had backup dicapai dan semua backup dikunci': 'Backup limit reached and all backups are locked', 'Mesti ada sekurang-kurangnya satu admin': 'At least one administrator must remain', 'Email atau password salah': 'Incorrect email or password', 'Akaun ini bukan admin': 'This account is not an administrator', 'Pautan reset tidak sah atau sudah tamat tempoh': 'This reset link is invalid or has expired', 'Sesi tamat': 'Session expired', 'Password baharu sama dengan password lama': 'New password must differ from the current password', 'Tidak boleh memadam akaun sendiri': 'You cannot delete your own account', 'Kod 2FA atau kod pemulihan tidak sah': 'Invalid 2FA or recovery code', 'Hanya admin boleh menukar tetapan ini': 'Only an administrator can change these settings', 'Tiada port kosong ditemui': 'No available port found', 'Masukkan port antara 1 hingga 65535': 'Enter a port between 1 and 65535' };
+  if (map[message]) return map[message];
+  return String(message).replaceAll('tidak sah', 'is invalid').replaceAll('tidak ditemui', 'not found').replaceAll('diperlukan', 'is required').replaceAll('sudah digunakan', 'is already in use').replaceAll('Hentikan server dahulu', 'Stop the server first');
+};
+async function api(u, o = {}) {
+  const r = await fetch('/api' + u, { credentials: 'same-origin', ...o, headers: { 'Content-Type': 'application/json', ...(o.headers || {}) } });
+  if (r.status === 401 && u !== '/login' && !u.startsWith('/login/')) { showLogin(); throw new Error('auth'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(englishMessage(j.error || r.statusText));
+  return j;
+}
+const post = (u, b) => api(u, { method: 'POST', body: JSON.stringify(b || {}) });
+const patch = (u, b) => api(u, { method: 'PATCH', body: JSON.stringify(b || {}) });
+const del = u => api(u, { method: 'DELETE' });
+function toast(msg, type = 'ok') {
+  const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').append(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 280); }, 3000);
+}
+const fail = e => { if (e.message !== 'auth') toast(e.message, 'bad'); };
+function copy(t) {
+  const done = () => toast('Copied: ' + t);
+  const fb = () => { const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;opacity:0'; document.body.append(x); x.select(); try { document.execCommand('copy'); done(); } catch { toast('Copy failed', 'bad'); } x.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fb); else fb();
+}
+function modal({ title, body = '', ok = 'OK', danger = false, wide = false, onOpen, collect }) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'ov';
+    ov.innerHTML = `<div class="md ${wide ? 'wide' : ''}"><h3>${title}</h3><div>${body}</div><div class="ma"><button class="btn" data-x>Cancel</button><button class="btn ${danger ? 'dsolid' : 'primary'}" data-ok>${ok}</button></div></div>`;
+    document.body.append(ov);
+    const close = v => { ov.classList.add('out'); setTimeout(() => ov.remove(), 180); res(v); };
+    ov.querySelector('[data-x]').onclick = () => close(null);
+    ov.addEventListener('mousedown', e => { if (e.target === ov) close(null); });
+    ov.querySelector('[data-ok]').onclick = () => { const v = collect ? collect(ov) : true; if (v !== undefined) close(v); };
+    ov.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') ov.querySelector('[data-ok]').click(); if (e.key === 'Escape') close(null); });
+    onOpen && onOpen(ov);
+    const f = ov.querySelector('input:not([type=checkbox])'); f && f.focus();
+  });
+}
+const ask = (title, label, value = '') => modal({ title, body: `<label>${label}</label><input id="m-v" value="${esc(value)}">`, collect: ov => ov.querySelector('#m-v').value.trim() || undefined });
+const sure = (title, text, ok = 'Delete') => modal({ title, ok, danger: true, body: `<p class="mut" style="margin:8px 0 0;word-break:break-word">${esc(text)}</p>` });
+
+/* ---------- auth / init ---------- */
+function showLogin() { $('#app').classList.add('hide'); $('#reset').classList.add('hide'); $('#login').classList.remove('hide'); $('#em').focus(); }
+function showReset() { $('#app').classList.add('hide'); $('#login').classList.add('hide'); $('#reset').classList.remove('hide'); const token = new URLSearchParams(location.search).get('token'); $('#reset').dataset.token = token || ''; $('#reset-request').classList.toggle('hide', !!token); $('#reset-confirm').classList.toggle('hide', !token); $('#reset-submit').textContent = token ? 'Change password' : 'Send reset link'; $('#reset-help').textContent = token ? 'Enter a new password for your account.' : 'Enter your account email. If it is registered, a reset link will be sent.'; (token ? $('#reset-new') : $('#reset-email')).focus(); }
+async function submitReset() {
+  const msg = $('#reset-msg'), token = $('#reset').dataset.token; msg.textContent = '';
+  try {
+    if (!token) { const email = $('#reset-email').value.trim(); if (!email) return msg.textContent = 'Enter your account email.'; await post('/password-reset/request', { email }); msg.textContent = 'If the email is registered, a reset link will be sent.'; }
+    else { const password = $('#reset-new').value; if (password.length < 8) return msg.textContent = 'Password must be at least 8 characters.'; if (password !== $('#reset-confirm-password').value) return msg.textContent = 'Passwords do not match.'; await post('/password-reset/confirm', { token, password }); msg.textContent = 'Password changed successfully. Please sign in.'; $('#reset-submit').classList.add('hide'); }
+  } catch (e) { msg.textContent = e.message; }
+}
+async function login() { try { const r = await post('/login', { email: $('#em').value, password: $('#pw').value }); $('#lerr').textContent = ''; if (r.requires2fa) { loginChallenge = r.challenge; $('#em').classList.add('hide'); $('#pw').classList.add('hide'); $('#login-submit').classList.add('hide'); $('#reset-link').classList.add('hide'); $('#login-2fa').classList.remove('hide'); $('#login-2fa-code').focus(); } else init(); } catch (e) { $('#lerr').textContent = e.message; } }
+async function submitLogin2fa() { try { await post('/login/2fa', { challenge: loginChallenge, code: $('#login-2fa-code').value.trim() }); loginChallenge = ''; $('#lerr').textContent = ''; init(); } catch (e) { $('#lerr').textContent = e.message; } }
+function cancelLogin2fa() { loginChallenge = ''; $('#login-2fa').classList.add('hide'); $('#em').classList.remove('hide'); $('#pw').classList.remove('hide'); $('#login-submit').classList.remove('hide'); $('#reset-link').classList.remove('hide'); $('#login-2fa-code').value = ''; $('#pw').focus(); }
+$('#pw').addEventListener('keydown', e => e.key === 'Enter' && login());
+$('#em').addEventListener('keydown', e => e.key === 'Enter' && $('#pw').focus());
+$('#login-2fa-code').addEventListener('keydown', e => e.key === 'Enter' && submitLogin2fa());
+function setupNav() {
+  const nl = $('#navlinks');
+  const avatar = $('#accountAvatar'); avatar.href = ADMIN ? '/#/account' : '#/account'; drawAccountAvatar();
+  if (ADMIN) {
+    $('#brand').href = '/administration'; $('#brand').querySelector('span').innerHTML = 'DRIX<b> PANEL</b><em class="tag">ADMIN</em>';
+    nl.innerHTML = '<a data-nav="overview" href="#/">Overview</a><a data-nav="servers" href="#/servers">Servers</a><a data-nav="users" href="#/users">Account</a><a data-nav="smtp" href="#/smtp">SMTP</a><a data-nav="language" href="#/language">Language</a><a href="/docs.html">API Docs</a><a href="/">User panel</a>';
+  } else {
+    nl.innerHTML = '<a data-nav="home" href="#/">Servers</a>'; 
+  }
+}
+async function logout() { await post('/logout'); location.reload(); }
+async function init() {
+  let r0; try { r0 = await api('/me'); } catch { return; }
+  me = r0.user;
+  if (ADMIN && me.role !== 'admin') { $('#lerr').textContent = 'This account is not an administrator'; await post('/logout'); showLogin(); return; }
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  setupNav();
+  try { eggs = await api('/eggs'); net = await api('/netinfo'); } catch {}
+  await sys(); await refresh(); route();
+  if (!started) { started = true; setInterval(sys, 5000); setInterval(refresh, 2000); }
+}
+async function sys() {
+  try {
+    sysInfo = await api('/system');
+    try { net = await api('/netinfo'); if (R.page === 'home') patchPub(); } catch {}
+    const cpu = Math.min(100, sysInfo.load / sysInfo.cpus * 100), used = (sysInfo.total - sysInfo.free) / sysInfo.total * 100;
+    $('#sysinfo').textContent = me && me.role !== 'admin' ? me.email : `CPU ${cpu.toFixed(0)}% · RAM ${used.toFixed(0)}% · ${sysInfo.host}`;
+  } catch {}
+}
+async function refresh() {
+  try { servers = await api('/servers'); } catch { return; }
+  if (R.page === 'home') patchHome();
+  else if (R.page === 'server') { const s = S(); if (s) { updHead(s); if (R.tab === 'console') updStats(s); } }
+}
+
+/* ---------- routing ---------- */
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  if (h[0] === 'server' && h[1]) return { page: 'server', id: h[1], tab: h[2] || 'console' };
+  if (h[0] === 'activity') return { page: 'activity' };
+  if (h[0] === 'account') return { page: 'account' };
+  return { page: 'home' };
+}
+function closeStream() { if (es) { es.close(); es = null; } clearTimeout(tabTimer); }
+function route() {
+  if (ADMIN) return aRoute();
+  R = parseHash(); closeStream();
+  document.querySelectorAll('.navlinks a').forEach(a => a.classList.toggle('on', a.dataset.nav === (R.page === 'server' ? 'home' : R.page)));
+  if (R.page === 'home') pHome(); else if (R.page === 'activity') pActivity(); else if (R.page === 'account') pAccount(); else pServer();
+}
+window.addEventListener('hashchange', () => { if (!$('#app').classList.contains('hide')) route(); });
+
+/* ---------- home ---------- */
+function pHome() {
+  $('#view').innerHTML = `<div class="page"><section class="dash-welcome"><div><p class="mut">Account dashboard</p><h1>Welcome, ${esc(me ? (me.name || me.email) : '')}</h1></div><span class="badge g">${me && me.role === 'admin' ? 'Admin' : 'User'}</span></section><div class="dash-stats" id="dashStats"></div><div class="phead"><div><h2>Your servers</h2><div class="mut" id="hcount"></div></div></div><div id="pubnote"></div><div id="grid" class="grid"></div></div>`;
+  lastKey = null; patchHome();
+}
+function patchPub() {
+  const el = $('#pubnote'); if (!el) return;
+  const t = net && net.tunnel;
+  if (!t) { el.innerHTML = ''; el.dataset.k = ''; return; }
+  const key = t.url + '|' + (t.password || '');
+  if (el.dataset.k === key) return;
+  el.dataset.k = key;
+  el.innerHTML = `<div class="note g"><div>🌐 <b>Public panel link</b> (accessible from anywhere on the internet)</div>
+    <div class="pubrow"><code>${esc(t.url)}</code><button class="btn sm" onclick="copy('${esc(t.url)}')">Copy</button></div>
+    ${t.provider === 'localtunnel' ? `<div style="font-size:12px;opacity:.85">First-time visitors see halaman "Tunnel Password"${t.password ? `: enter <code>${esc(t.password)}</code>` : ''}. To skip this page, install <code>cloudflared</code>.</div>` : ''}</div>`;
+}
+function patchHome() {
+  const grid = $('#grid'); if (!grid) return;
+  patchPub();
+  $('#hcount').textContent = servers.length + ' server';
+  const running = servers.filter(s => s.status === 'running').length;
+  $('#dashStats').innerHTML = [['Total servers', servers.length], ['Running', running], ['Stopped', servers.length - running]].map(([label, value]) => `<div class="dash-stat"><div class="label">${label}</div><div class="value">${value}</div></div>`).join('');
+  const key = servers.map(s => s.id).join(',');
+  if (key !== lastKey) {
+    lastKey = key;
+    grid.innerHTML = servers.length ? servers.map((s, i) => `<div class="scard fade" style="--d:${i * .05}s" data-id="${s.id}" onclick="location.hash='#/server/${s.id}/console'">
+      <div class="sc-h"><i class="dot"></i><b class="nm"></b><span class="badge g egg"></span></div><div class="sc-d mut"></div><code class="addr"></code>
+      <div class="sc-m"><div><span>CPU</span><b class="m-cpu"></b></div><div><span>RAM</span><b class="m-mem"></b></div><div><span>Disk</span><b class="m-disk"></b></div></div></div>`).join('')
+      : `<div class="empty"><img src="/assets/logo.png" alt=""><h3>No servers yet</h3><p>${me && me.role === 'admin' ? 'Manage servers from the Administration page.' : 'Contact an administrator to have a server created for you.'}</p></div>`;
+  }
+  servers.forEach(s => {
+    const el = grid.querySelector(`.scard[data-id="${s.id}"]`); if (!el) return;
+    const d = el.querySelector('.dot'); if (d.dataset.s !== s.status) { d.className = 'dot ' + s.status; d.dataset.s = s.status; }
+    el.querySelector('.nm').textContent = s.name; el.querySelector('.egg').textContent = s.eggName;
+    el.querySelector('.sc-d').textContent = s.description || 'No description'; el.querySelector('.addr').textContent = addrOf(s);
+    const run = s.status === 'running';
+    el.querySelector('.m-cpu').textContent = run ? s.cpu.toFixed(1) + '%' : '—';
+    el.querySelector('.m-mem').textContent = run ? fmt(s.mem) : '—';
+    el.querySelector('.m-disk').textContent = fmt(s.disk);
+  });
+}
+
+
+let profileAvatar = '';
+function drawAccountAvatar() {
+  const el = $('#accountAvatar'); if (!el || !me) return;
+  el.title = me.name || me.email;
+  el.innerHTML = me.avatar ? '<img src="' + esc(me.avatar) + '" alt="">' : esc((me.name || me.email || 'A').trim().slice(0, 1).toUpperCase());
+}
+async function pAccount() {
+  profileAvatar = me.avatar || '';
+  $('#view').innerHTML = '<div class="page"><div class="phead"><div><h1>Account</h1><div class="mut">Account profile and security</div></div></div><div class="account-layout">' +
+    '<section class="card pad"><h3>Profile</h3><div class="profile-row"><div class="profile-photo" id="profile-photo"></div><div><label style="margin-top:0">Profile photo</label><input id="profile-avatar" type="file" accept="image/png,image/jpeg,image/webp"></div></div>' +
+    '<label>Name</label><input id="profile-name" maxlength="80" value="' + esc(me.name || '') + '" placeholder="Your name">' +
+    '<label>Email</label><input id="profile-email" type="email" maxlength="120" value="' + esc(me.email) + '">' +
+    '<label>Current password <span class="mut">(required to change your email)</span></label><input id="profile-current" type="password" autocomplete="current-password">' +
+    '<div style="margin-top:16px"><button class="btn primary" onclick="saveProfile()">Save profile</button></div></section>' +
+    '<section class="card pad"><h3>Change password</h3><label style="margin-top:0">Current password</label><input id="password-current" type="password" autocomplete="current-password">' +
+    '<label>New password</label><input id="password-new" type="password" minlength="8" autocomplete="new-password">' +
+    '<label>Confirm new password</label><input id="password-confirm" type="password" minlength="8" autocomplete="new-password">' +
+    '<div style="margin-top:16px"><button class="btn primary" onclick="savePassword()">Change password</button></div></section>' +
+    '<section class="card pad"><h3>Two-factor authentication (2FA)</h3><div id="twofa-content"><div class="nofile">Loading...</div></div></section>' +
+    '<section class="card pad"><div class="phead"><div><h3>API keys</h3><div class="mut">API keys provide access to your account and servers.</div></div><button class="btn primary sm" onclick="createApiKey()">+ Create API key</button></div>' +
+    '<div id="account-keys"><div class="nofile">Loading...</div></div><div class="api-hint">Use as <code>Authorization: Bearer drix_…</code>. The full key is shown only once after creation.</div></section>' +
+    (me.role === 'admin' ? `<section class="card pad"><h3>Admin API access</h3><div class="hint">An API key created by this admin account can create accounts and servers. Treat it like an admin password.</div><label style="margin-top:0">Create an account</label><pre class="pre" style="white-space:pre-wrap;overflow-wrap:anywhere">curl -X POST "$PANEL_URL/api/admin/users"&#10;  -H "Authorization: Bearer $DRIX_API_KEY"&#10;  -H "Content-Type: application/json"&#10;  -d '{"email":"user@example.com","password":"change-this-password","role":"user"}'</pre><label>Create a server for that account</label><pre class="pre" style="white-space:pre-wrap;overflow-wrap:anywhere">curl -X POST "$PANEL_URL/api/servers"&#10;  -H "Authorization: Bearer $DRIX_API_KEY"&#10;  -H "Content-Type: application/json"&#10;  -d '{"name":"my-server","owner":"USER_ID_FROM_RESPONSE","egg":"nodejs"}'</pre><div class="api-hint">Replace <code>$PANEL_URL</code> with the panel HTTPS address and use the account <code>id</code> returned by the first request as <code>owner</code>.</div></section>` : '') +
+    '</div></div>';
+  paintProfilePhoto();
+  $('#profile-avatar').onchange = e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    if (f.size > 500 * 1024) { toast('Photo must be smaller than 500 KB', 'bad'); e.target.value = ''; return; }
+    const reader = new FileReader(); reader.onload = () => { profileAvatar = String(reader.result || ''); paintProfilePhoto(); }; reader.readAsDataURL(f);
+  };
+  loadApiKeys(); loadTwoFactor();
+}
+function clearProfilePhoto() { profileAvatar = ''; const input = $('#profile-avatar'); if (input) input.value = ''; paintProfilePhoto(); }
+function paintProfilePhoto() {
+  const el = $('#profile-photo'); if (!el) return;
+  el.innerHTML = profileAvatar ? '<img src="' + esc(profileAvatar) + '" alt="Profile photo">' : esc((me.name || me.email || 'A').trim().slice(0, 1).toUpperCase());
+}
+async function saveProfile() {
+  const body = { name: $('#profile-name').value, email: $('#profile-email').value, avatar: profileAvatar, currentPassword: $('#profile-current').value };
+  try { const r = await patch('/me', body); me = r.user; $('#profile-current').value = ''; drawAccountAvatar(); paintProfilePhoto(); toast('Profile updated'); } catch (e) { fail(e); }
+}
+async function savePassword() {
+  const currentPassword = $('#password-current').value, password = $('#password-new').value;
+  if (password.length < 8) return toast('Password must be at least 8 characters', 'bad');
+  if (password !== $('#password-confirm').value) return toast('Password confirmation does not match', 'bad');
+  try { const r = await patch('/me', { currentPassword, password }); me = r.user; ['#password-current', '#password-new', '#password-confirm'].forEach(x => { $(x).value = ''; }); toast('Password changed'); } catch (e) { fail(e); }
+}
+
+async function loadTwoFactor() {
+  const target = $('#twofa-content'); if (!target) return;
+  try {
+    const d = await api('/me/2fa');
+    if (d.enabled) target.innerHTML = '<div class="note g">2FA is enabled. Recovery codes remaining: <b>' + d.recoveryLeft + '</b></div><button class="btn danger sm" style="margin-top:12px" onclick="disableTwoFactor()">Disable 2FA</button>';
+    else target.innerHTML = '<div class="mut">Protect sign-ins with an authenticator app code.</div><button class="btn primary sm" style="margin-top:12px" onclick="beginTwoFactor()">Enable 2FA</button>';
+  } catch (e) { fail(e); }
+}
+async function beginTwoFactor() {
+  const password = await modal({ title: 'Verify password', ok: 'Continue', body: '<label>Current password</label><input id="twofa-setup-password" type="password" autocomplete="current-password">', collect: ov => ov.querySelector('#twofa-setup-password').value });
+  if (!password) return;
+  try {
+    const d = await post('/me/2fa/setup', { password });
+    $('#twofa-content').innerHTML = '<div class="hint">Add an account manually in your authenticator app using this key. Enter the displayed 6-digit code to verify setup.</div><label>Setup key (keep it private)</label><div class="pre api-token">' + esc(d.secret) + '</div><button class="btn sm" style="margin-top:8px" onclick="copy(\'' + esc(d.secret) + '\')">Copy key</button><details style="margin-top:10px"><summary class="mut">Authenticator URI</summary><div class="pre api-token">' + esc(d.uri) + '</div></details><label>Authenticator code</label><input id="twofa-setup-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"><button class="btn primary" style="margin-top:12px" onclick="enableTwoFactor()">Confirm and enable</button>';
+  } catch (e) { fail(e); }
+}
+async function enableTwoFactor() {
+  const code = $('#twofa-setup-code').value.trim();
+  try {
+    const d = await post('/me/2fa/enable', { code });
+    const body = '<p class="mut">Save these codes now. Each code can only be used once and will not be shown again.</p><div class="pre api-token">' + d.recovery.map(esc).join('<br>') + '</div>';
+    await modal({ title: '2FA recovery codes', ok: 'I have saved them', body }); toast('2FA enabled'); await loadTwoFactor();
+  } catch (e) { fail(e); }
+}
+async function disableTwoFactor() {
+  const v = await modal({ title: 'Disable 2FA', ok: 'Disable', danger: true, body: '<label>Current password</label><input id="twofa-password" type="password" autocomplete="current-password"><label>Authenticator or recovery code</label><input id="twofa-disable-code" autocomplete="one-time-code">', collect: ov => ({ password: ov.querySelector('#twofa-password').value, code: ov.querySelector('#twofa-disable-code').value.trim() }) });
+  if (!v) return;
+  try { await post('/me/2fa/disable', v); toast('2FA disabled'); loadTwoFactor(); } catch (e) { fail(e); }
+}
+
+async function loadApiKeys() {
+  try {
+    const keys = await api('/me/keys');
+    $('#account-keys').innerHTML = keys.map(k => '<div class="account-key"><div class="key-info"><b>' + esc(k.label) + '</b><small>Created ' + when(k.created) + ' · ending in ' + esc(k.last4) + '</small></div><button class="btn sm danger" onclick="deleteApiKey(\'' + esc(k.id) + '\')">Delete</button></div>').join('') || '<div class="nofile">No API keys yet</div>';
+  } catch (e) { fail(e); }
+}
+async function createApiKey() {
+  const label = await modal({ title: 'Create API key', ok: 'Create', body: '<label>Key name</label><input id="key-label" maxlength="60" placeholder="e.g. My integration">', collect: ov => ov.querySelector('#key-label').value.trim() || 'API key' });
+  if (!label) return;
+  try {
+    const r = await post('/me/keys', { label });
+    await modal({ title: 'Save API key', ok: 'I have saved them', body: '<p class="mut">Copy and save it now. This key cannot be viewed again.</p><div class="pre api-token">' + esc(r.token) + '</div><button class="btn sm" style="margin-top:10px" onclick="copy(\'' + esc(r.token) + '\')">Copy API key</button>' });
+    loadApiKeys();
+  } catch (e) { fail(e); }
+}
+async function deleteApiKey(id) {
+  if (!await sure('Delete API key?', 'Apps using this key will lose access.')) return;
+  try { await del('/me/keys/' + id); toast('API key deleted'); loadApiKeys(); } catch (e) { fail(e); }
+}
+
+/* ---------- global activity ---------- */
+async function pActivity() {
+  $('#view').innerHTML = `<div class="page"><div class="phead"><h1>Activity</h1></div><div class="card" id="evl"><div class="nofile">Loading...</div></div></div>`;
+  try {
+    const l = await api('/activity');
+    $('#evl').innerHTML = l.map(e => `<div class="ev"><span class="badge ${e.sid ? 'g' : 'b'}">${esc(e.server)}</span><div class="d">${esc(e.desc)}<div class="mut" style="font-size:12px">${esc(e.event)} · ${esc(e.user || 'system')} · ${esc(e.ip)}</div></div><div class="t" title="${when(e.t)}">${ago(e.t)}</div></div>`).join('') || '<div class="nofile">No activity yet</div>';
+  } catch (e) { fail(e); }
+}
+
+/* ---------- server page ---------- */
+function pServer() {
+  const s = S();
+  if (!s) { location.hash = '#/'; return; }
+  const same = $('#sv') && $('#sv').dataset.id === R.id;
+  if (!same) {
+    cwd = ''; editing = null;
+    $('#view').innerHTML = `<div class="page" id="sv" data-id="${s.id}">
+      <div class="svh"><div class="svt"><h1 id="svn"></h1><div class="sub"><span id="pill" class="pill"></span><code id="sva"></code></div></div>
+        <div class="acts"><button class="btn primary" id="b-start" onclick="pw('start')">Start</button><button class="btn" id="b-rest" onclick="pw('restart')">Restart</button><button class="btn" id="b-stop" onclick="pw('stop')">Stop</button><button class="btn danger" id="b-kill" onclick="pw('kill')">Kill</button></div></div>
+      <div class="tabs">${serverTabs(s).map(([k, l]) => `<a class="tab" data-t="${k}" href="#/server/${s.id}/${k}">${l}</a>`).join('')}</div>
+      <div id="tab" class="tabc"></div></div>`;
+  }
+  if (R.tab === 'version' && !s.minecraft) { location.hash = `#/server/${s.id}/console`; return; }
+  updHead(s); loadTab();
+}
+function updHead(s) {
+  const n = $('#svn'); if (!n) return;
+  n.textContent = s.name; $('#sva').textContent = addrOf(s) + (s.docker && s.docker.enabled ? '  ·  🐳 Docker' : '');
+  const pill = $('#pill');
+  if (pill.dataset.s !== s.status) { pill.dataset.s = s.status; pill.className = 'pill ' + s.status; pill.innerHTML = `<i class="dot ${s.status}"></i>${s.status}`; }
+  const run = s.status === 'running' || s.status === 'stopping', b = busy(s);
+  $('#b-start').disabled = run || b; $('#b-rest').disabled = b; $('#b-stop').disabled = !run || b; $('#b-kill').disabled = !run;
+}
+async function pw(a) { try { await post(`/servers/${R.id}/power`, { action: a }); refresh(); } catch (e) { fail(e); } }
+function loadTab() {
+  const s = S(); if (!s) return;
+  document.querySelectorAll('#sv .tab').forEach(t => t.classList.toggle('on', t.dataset.t === R.tab));
+  const el = $('#tab'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  el.innerHTML = '';
+  ({ console: tConsole, version: tVersion, files: tFiles, network: tNetwork, databases: tDatabases, backups: tBackups, schedules: tSchedules, startup: tStartup, settings: tSettings, activity: tActivity }[R.tab] || tConsole)(s);
+}
+
+function tVersion(s) {
+  const ver = (s.variables || []).find(v => v.env === 'VERSION'); const current = ver ? ver.value : 'latest';
+  const egg = eggs.find(e => e.id === s.egg) || {}; const options = egg.versionOptions || null; const label = egg.versionLabel || 'Minecraft version';
+  const control = options ? '<select id="mc-version">' + options.map(v => '<option value="' + esc(v) + '" ' + (v === current ? 'selected' : '') + '>' + esc(v) + '</option>').join('') + '</select>' : '<input id="mc-version" value="' + esc(current) + '" placeholder="latest or 1.21.8" spellcheck="false">';
+  const hint = options ? 'Choose the release channel or build used by this egg.' : 'Enter latest for the newest stable release, or a version such as 1.21.8.';
+  let html = '<div class="card pad"><h2 style="margin-top:0">' + esc(label) + '</h2><p class="hint">Choose a version for ' + esc(s.eggName) + '. ' + hint + '</p><label>' + esc(label) + '</label>' + control + '<div class="hint" style="margin-top:10px">Applying a version downloads the matching server files. Keep the server offline before applying.</div><div style="margin-top:16px"><button class="btn primary" onclick="applyMinecraftVersion()" ' + (s.status !== 'offline' ? 'disabled' : '') + '>Save and reinstall</button> ' + (s.status !== 'offline' ? '<span class="mut" style="font-size:12px">Stop the server first</span>' : '') + '</div></div>';
+  $('#tab').innerHTML = html;
+}
+async function applyMinecraftVersion() {
+  const version = $('#mc-version').value.trim(); const egg = eggs.find(e => e.id === S().egg) || {};
+  if (egg.versionOptions ? !egg.versionOptions.includes(version) : !/^(latest|\d+(?:\.\d+){1,3})$/.test(version)) return fail(new Error('Choose a valid version for this egg'));
+  if (!await sure('Change version?', 'The selected server files will be downloaded again. World and configuration files are preserved.', 'Save and reinstall')) return;
+  try { await patch('/servers/' + R.id, { env: { VERSION: version } }); await post('/servers/' + R.id + '/reinstall'); toast('Version saved. Installation started; check Console.'); location.hash = '#/server/' + R.id + '/console'; await refresh(); } catch (e) { fail(e); }
+}
+/* ---------- console ---------- */
+const ansi = t => t.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+function tConsole(s) {
+  $('#tab').innerHTML = `<div class="cgrid"><div class="cstats">
+      <div class="sc"><div class="sl">Address <button class="ib" style="height:20px;min-width:20px" onclick="copy($('#s-addr').textContent)" title="Copy">⧉</button></div><div class="sv" id="s-addr"></div></div>
+      <div class="sc"><div class="sl">Uptime</div><div class="sv" id="s-up"></div></div>
+      <div class="sc"><div class="sl">CPU</div><div class="sv" id="s-cpu"></div><div class="bar"><i id="bar-cpu"></i></div></div>
+      <div class="sc"><div class="sl">Memory</div><div class="sv" id="s-mem"></div><div class="bar"><i id="bar-mem"></i></div></div>
+      <div class="sc"><div class="sl">Disk</div><div class="sv" id="s-disk"></div><div class="bar"><i id="bar-disk"></i></div></div></div>
+    <div class="term"><div class="term-h"><i></i><i></i><i></i><span>console · ${esc(s.name)}</span></div><div id="con"></div>
+      <div class="cmdrow"><span>❯</span><input id="ci" placeholder="Type a command and press Enter" autocomplete="off" spellcheck="false"></div></div></div>`;
+  updStats(s);
+  const con = $('#con');
+  const add = t => { const near = con.scrollTop + con.clientHeight >= con.scrollHeight - 40; con.append(document.createTextNode(ansi(t))); if (near) con.scrollTop = con.scrollHeight; };
+  es = new EventSource(`/api/servers/${s.id}/logs`);
+  es.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'init') { con.textContent = ''; add(m.d); con.scrollTop = con.scrollHeight; }
+    else if (m.t === 'log') add(m.d); else if (m.t === 'status') refresh();
+  };
+  $('#ci').addEventListener('keydown', e => e.key === 'Enter' && sendCmd());
+}
+function updStats(s) {
+  if (!$('#s-addr')) return;
+  const run = s.status === 'running' || s.status === 'stopping', L = s.limits || {};
+  $('#s-addr').textContent = addrOf(s); $('#s-up').textContent = run ? fmtUp(s.uptime) : '—';
+  $('#s-cpu').textContent = (run ? s.cpu.toFixed(1) + '%' : '—') + (L.cpu ? ' / ' + L.cpu + '%' : '');
+  $('#bar-cpu').style.width = run ? Math.min(100, s.cpu / (L.cpu || 100) * 100) + '%' : '0%';
+  $('#s-mem').textContent = (run ? fmt(s.mem) : '—') + (L.ram ? ' / ' + L.ram + ' MB' : '');
+  $('#bar-mem').style.width = run ? Math.min(100, s.mem / (L.ram ? L.ram * 1048576 : (sysInfo ? sysInfo.total : 1)) * 100) + '%' : '0%';
+  $('#s-disk').textContent = fmt(s.disk) + (L.disk ? ' / ' + L.disk + ' MB' : '');
+  $('#bar-disk').style.width = L.disk ? Math.min(100, s.disk / (L.disk * 1048576) * 100) + '%' : '0%';
+}
+async function sendCmd() {
+  const i = $('#ci'), v = i.value; if (!v) return; i.value = '';
+  try { await post(`/servers/${R.id}/command`, { cmd: v }); } catch (e) { fail(e); }
+}
+
+/* ---------- files ---------- */
+let fmItems = [], fmSel = new Set(), fmSort = 'name', fmAsc = true, fmQ = '', fmDirty = false;
+const BIN_EXT = /\.(png|jpe?g|gif|webp|bmp|ico|zip|gz|tgz|rar|7z|jar|exe|dll|so|dylib|bin|dat|mp3|mp4|mkv|avi|mov|wav|ogg|pdf|woff2?|ttf|otf|class|nbt|mcworld|mcpack|mcaddon|db|ldb|sqlite)$/i;
+const joinP = n => (cwd ? cwd + '/' : '') + n;
+const dirOfP = p => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+const baseOf = p => p.slice(p.lastIndexOf('/') + 1);
+const dlUrl = p => `/api/servers/${R.id}/download?path=${encodeURIComponent(p)}`;
+const fops = b => post(`/servers/${R.id}/files`, b);
+
+async function tFiles(s) {
+  if (editing !== null) return openEditor();
+  fmSel.clear(); fmQ = '';
+  await loadDir();
+}
+async function loadDir() {
+  try { fmItems = await api(`/servers/${R.id}/files?path=${encodeURIComponent(cwd)}`); }
+  catch (e) { fail(e); if (cwd) { cwd = ''; return loadDir(); } return; }
+  if (R.page !== 'server' || R.tab !== 'files' || editing !== null) return;
+  renderFiles();
+}
+function renderFiles() {
+  const parts = cwd.split('/').filter(Boolean);
+  let acc = '', crumb = `<a data-act="cd" data-p="">root</a>`;
+  parts.forEach(p => { acc += (acc ? '/' : '') + p; crumb += ` / <a data-act="cd" data-p="${esc(acc)}">${esc(p)}</a>`; });
+  $('#tab').innerHTML = `
+    <div class="fm-head"><div class="crumb">${crumb}</div><div class="fm-actions"><button class="btn sm" onclick="fmCd(dirOfP(cwd))" ${cwd ? '' : 'disabled'}>← Back</button><button class="btn sm" onclick="loadDir()" title="Refresh">↻ Refresh</button><button class="btn soft sm" onclick="fmNewFolder()">+ Folder</button><button class="btn soft sm" onclick="fmNewFile()">+ File</button><button class="btn primary sm" onclick="$('#up').click()">↑ Upload</button><input id="up" type="file" multiple class="hide" onchange="fmUpload(this.files);this.value=''"></div></div>
+    <div class="fm-tools"><input id="fm-q" class="fm-search" placeholder="Search this folder..." value="${esc(fmQ)}" oninput="fmQ=this.value;drawList()"><span class="mut" id="fm-info" style="font-size:12px"></span></div>
+    <div id="fm-prog" class="hide" style="margin-bottom:10px"><div class="bar"><i id="fm-prog-i"></i></div><div class="mut" id="fm-prog-t" style="font-size:12px;margin-top:4px"></div></div>
+    <div id="fm-bulk" class="fm-bulk hide"></div><div class="card" id="fm-list"></div>`;
+  drawList();
+}
+function drawList() {
+  const list = $('#fm-list'); if (!list) return;
+  const q = fmQ.trim().toLowerCase(), dir = fmAsc ? 1 : -1;
+  const items = fmItems.filter(i => !q || i.name.toLowerCase().includes(q));
+  items.sort((a, b) => (b.dir - a.dir) || (fmSort === 'size' ? (a.size - b.size) * dir : fmSort === 'mtime' ? (a.mtime - b.mtime) * dir : a.name.localeCompare(b.name) * dir));
+  for (const p of [...fmSel]) if (!fmItems.some(i => joinP(i.name) === p)) fmSel.delete(p);
+  const allSel = items.length > 0 && items.every(i => fmSel.has(joinP(i.name)));
+  const arrow = k => (fmSort === k ? (fmAsc ? ' ▲' : ' ▼') : '');
+  list.innerHTML = `<div class="frow fh"><input type="checkbox" class="fck" data-act="fall" ${allSel ? 'checked' : ''}><span></span><span class="n" data-act="sort" data-p="name">Name${arrow('name')}</span><span class="m sz" data-act="sort" data-p="size">Size${arrow('size')}</span><span class="m mt" data-act="sort" data-p="mtime">Modified${arrow('mtime')}</span><span class="acts"></span></div>` +
+    (items.map(it => {
+      const p = joinP(it.name), sel = fmSel.has(p);
+      return `<div class="frow ${sel ? 'sel' : ''}"><input type="checkbox" class="fck" data-p="${esc(p)}" ${sel ? 'checked' : ''}>
+        <span class="ic ${it.dir ? 'd' : 'f'}">${it.dir ? ICON_DIR : ICON_FILE}</span>
+        <span class="n" data-act="open" data-p="${esc(p)}" data-d="${it.dir ? 1 : 0}">${esc(it.name)}${it.link ? ' <span class="badge">link</span>' : ''}</span>
+        <span class="m sz">${it.dir ? '—' : fmt(it.size)}</span><span class="m mt">${it.mtime ? when(it.mtime) : ''}</span>
+        <span class="acts"><button class="ib" data-act="ren" data-p="${esc(p)}" title="Rename">✎</button><a class="ib" href="${dlUrl(p)}" title="${it.dir ? 'Download (zip)' : 'Download'}">↓</a><button class="ib bad" data-act="del" data-p="${esc(p)}" title="Delete">✕</button></span></div>`;
+    }).join('') || `<div class="nofile">${q ? 'No matches.' : 'Folder is empty. Drag files here to upload.'}</div>`);
+  const bulk = $('#fm-bulk'), n = fmSel.size, one = n === 1 ? [...fmSel][0] : null;
+  if (bulk) {
+    bulk.classList.toggle('hide', !n);
+    bulk.innerHTML = n ? `<b>${n} selected</b><span class="sp"></span><button class="btn sm" data-act="b-copy">Copy</button><button class="btn sm" data-act="b-move">Move</button><button class="btn sm" data-act="b-zip">Zip</button>${one && /\.zip$/i.test(one) ? '<button class="btn sm" data-act="b-unzip">Extract</button>' : ''}<button class="btn sm danger" data-act="b-del">Delete</button><button class="btn sm" data-act="b-clear">Cancel</button>` : '';
+  }
+  const sv = S(), L = (sv && sv.limits) || {};
+  $('#fm-info').textContent = `${fmItems.length} items` + (L.disk && sv ? ` · Disk ${fmt(sv.disk)} / ${L.disk} MB` : '');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const a = t.dataset.act, p = t.dataset.p;
+  if (a === 'cd') fmCd(p);
+  else if (a === 'open') { if (t.dataset.d === '1') fmCd(p); else fmOpenFile(p); }
+  else if (a === 'ren') fmRename(p);
+  else if (a === 'del') fmDelete([p]);
+  else if (a === 'sort') { if (fmSort === p) fmAsc = !fmAsc; else { fmSort = p; fmAsc = true; } drawList(); }
+  else if (a === 'b-copy') fmCopyMove('copy'); else if (a === 'b-move') fmCopyMove('move'); else if (a === 'b-zip') fmZip();
+  else if (a === 'b-unzip') fmUnzip([...fmSel][0]); else if (a === 'b-del') fmDelete([...fmSel]);
+  else if (a === 'b-clear') { fmSel.clear(); drawList(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('fck')) return;
+  if (t.dataset.act === 'fall') {
+    const q = fmQ.trim().toLowerCase();
+    fmItems.filter(i => !q || i.name.toLowerCase().includes(q)).forEach(i => { if (t.checked) fmSel.add(joinP(i.name)); else fmSel.delete(joinP(i.name)); });
+  } else if (t.checked) fmSel.add(t.dataset.p); else fmSel.delete(t.dataset.p);
+  drawList();
+});
+function fmCd(p) { cwd = p; fmSel.clear(); fmQ = ''; loadDir(); }
+function fmOpenFile(p) { if (BIN_EXT.test(p)) { location.href = dlUrl(p); toast('Binary file downloaded'); } else editFile(p); }
+async function fmRename(p) {
+  const n = await ask('Rename', 'New name', baseOf(p)); if (!n || n === baseOf(p)) return;
+  try { await fops({ op: 'rename', from: p, name: n }); toast('Name changed'); fmSel.delete(p); loadDir(); } catch (e) { fail(e); }
+}
+async function fmDelete(paths) {
+  if (!paths.length) return;
+  if (!await sure('Delete?', paths.length === 1 ? paths[0] : paths.length + ' selected items will be permanently deleted.')) return;
+  try { await fops({ op: 'delete', items: paths }); toast('Deleted'); fmSel.clear(); loadDir(); } catch (e) { fail(e); }
+}
+async function fmCopyMove(op) {
+  const items = [...fmSel]; if (!items.length) return;
+  const dest = await pickFolder(op === 'copy' ? 'Copy to folder' : 'Move to folder', cwd); if (dest === null) return;
+  try { const r = await fops({ op, items, dest }); toast(`${r.count} items ${op === 'copy' ? 'disalin' : 'dipindah'}`); fmSel.clear(); loadDir(); } catch (e) { fail(e); }
+}
+async function fmZip() {
+  const items = [...fmSel]; if (!items.length) return;
+  const n = await ask('Create zip', 'Zip filename', (items.length === 1 ? baseOf(items[0]) : 'archive') + '.zip'); if (!n) return;
+  toast('Creating zip...');
+  try { const r = await fops({ op: 'compress', cwd, items, name: n }); toast('Zip created: ' + r.name); fmSel.clear(); loadDir(); } catch (e) { fail(e); }
+}
+async function fmUnzip(p) {
+  const stem = baseOf(p).replace(/\.zip$/i, '');
+  const v = await modal({ title: 'Extract zip', ok: 'Extract', body: `<label>Extract ke</label><select id="uz-to"><option value="here">Current folder</option><option value="folder">New folder: ${esc(stem)}</option></select>`, collect: ov => ov.querySelector('#uz-to').value });
+  if (v === null) return;
+  const here = dirOfP(p), dest = v === 'folder' ? (here ? here + '/' : '') + stem : here;
+  toast('Extracting...');
+  try { const r = await fops({ op: 'decompress', file: p, dest }); toast(`${r.count} files extracted`); fmSel.clear(); loadDir(); } catch (e) { fail(e); }
+}
+async function pickFolder(title, start) {
+  let curP = start || '';
+  return modal({
+    title, ok: 'Select this folder',
+    body: '<div class="crumb" id="pf-c" style="margin:10px 0 8px"></div><div class="card" id="pf-l" style="max-height:260px;overflow:auto"></div>',
+    onOpen(ov) {
+      const draw = async () => {
+        const parts = curP.split('/').filter(Boolean); let acc = '', c = '<a data-pf="">root</a>';
+        parts.forEach(x => { acc += (acc ? '/' : '') + x; c += ` / <a data-pf="${esc(acc)}">${esc(x)}</a>`; });
+        ov.querySelector('#pf-c').innerHTML = c;
+        let items = []; try { items = (await api(`/servers/${R.id}/files?path=${encodeURIComponent(curP)}`)).filter(i => i.dir && !i.link); } catch (e) { fail(e); }
+        ov.querySelector('#pf-l').innerHTML = (curP ? `<div class="row"><span class="n" data-pf="${esc(dirOfP(curP))}" style="cursor:pointer">⬑ ..</span></div>` : '') +
+          (items.map(i => `<div class="row"><span class="ic d">${ICON_DIR}</span><span class="n" data-pf="${esc((curP ? curP + '/' : '') + i.name)}" style="cursor:pointer">${esc(i.name)}</span></div>`).join('') || '<div class="nofile">No subfolders</div>');
+      };
+      ov.addEventListener('click', e => { const t = e.target.closest('[data-pf]'); if (t) { curP = t.dataset.pf; draw(); } });
+      draw();
+    },
+    collect: () => curP
+  });
+}
+async function editFile(p) {
+  try { const r = await api(`/servers/${R.id}/file?path=${encodeURIComponent(p)}`); editing = p; editorText = r.content; fmDirty = false; openEditor(); } catch (e) { fail(e); }
+}
+function edInfo() {
+  const ed = $('#ed'), el = $('#ed-info'); if (!ed || !el) return;
+  el.textContent = `${ed.value.split('\n').length} lines · ${ed.value.length} characters${fmDirty ? ' · unsaved' : ''}`;
+}
+function openEditor() {
+  $('#tab').innerHTML = `<div class="toolbar"><b class="fname" id="ed-name"></b><span class="mut" id="ed-info" style="font-size:12px"></span><span class="sp"></span>
+    <label class="chk" style="margin:0;font-size:12px"><input type="checkbox" id="ed-wrap"> Bungkus lines</label><button class="btn primary sm" onclick="saveFile()">Save</button><button class="btn sm" onclick="closeEditor()">Close</button></div><textarea id="ed" spellcheck="false"></textarea>`;
+  $('#ed-name').textContent = editing;
+  const ed = $('#ed'); ed.value = editorText;
+  ed.addEventListener('input', () => { fmDirty = true; edInfo(); });
+  ed.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveFile(); }
+    else if (e.key === 'Tab') { e.preventDefault(); ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end'); fmDirty = true; edInfo(); }
+  });
+  $('#ed-wrap').onchange = e => { ed.style.whiteSpace = e.target.checked ? 'pre-wrap' : 'pre'; };
+  edInfo();
+}
+async function closeEditor() {
+  if (fmDirty && !await sure('Close tanpa simpan?', 'Unsaved changes will be lost.', 'Close')) return;
+  editing = null; fmDirty = false; tFiles();
+}
+async function saveFile() {
+  try { await api(`/servers/${R.id}/file?path=${encodeURIComponent(editing)}`, { method: 'PUT', body: JSON.stringify({ content: $('#ed').value }) }); fmDirty = false; edInfo(); toast('File saved'); } catch (e) { fail(e); }
+}
+async function fmNewFile() { const n = await ask('New file', 'File name'); if (!n) return; editing = joinP(n); editorText = ''; fmDirty = true; openEditor(); }
+async function fmNewFolder() { const n = await ask('New folder', 'Folder name'); if (!n) return; try { await post(`/servers/${R.id}/mkdir`, { path: joinP(n) }); loadDir(); } catch (e) { fail(e); } }
+function fmProg(pct, t) {
+  const el = $('#fm-prog'); if (!el) return;
+  if (pct === null) { el.classList.add('hide'); return; }
+  el.classList.remove('hide'); $('#fm-prog-i').style.width = pct + '%'; $('#fm-prog-t').textContent = t + ' · ' + pct.toFixed(0) + '%';
+}
+function fmUpload(files) {
+  files = [...files]; if (!files.length) return;
+  const total = files.reduce((t, f) => t + f.size, 0) || 1; let sent = 0;
+  const one = f => new Promise(res => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', `/api/servers/${R.id}/upload?path=${encodeURIComponent(joinP(f.name))}`);
+    x.upload.onprogress = e => fmProg(Math.min(100, (sent + e.loaded) / total * 100), 'Upload ' + f.name);
+    x.onload = () => { sent += f.size; if (x.status < 300) res(null); else { let m = 'error ' + x.status; try { m = JSON.parse(x.responseText).error || m; } catch {} res(m); } };
+    x.onerror = () => res('connection failed');
+    x.send(f);
+  });
+  (async () => {
+    let ok = 0;
+    for (const f of files) { const err = await one(f); if (err) toast(`${f.name}: ${err}`, 'bad'); else ok++; }
+    fmProg(null); if (ok) toast(`${ok} files uploaded`); loadDir();
+  })();
+}
+const canDrop = () => R.page === 'server' && R.tab === 'files' && editing === null;
+document.addEventListener('dragover', e => { if (canDrop()) { e.preventDefault(); $('#main').classList.add('drop'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('#main').classList.remove('drop'); });
+document.addEventListener('drop', e => { $('#main').classList.remove('drop'); if (canDrop() && e.dataTransfer.files.length) { e.preventDefault(); fmUpload(e.dataTransfer.files); } });
+
+/* ---------- network ---------- */
+async function tNetwork(s) {
+  let d; try { d = await api('/servers/' + R.id + '/network'); } catch (e) { return fail(e); }
+  if (R.tab !== 'network') return;
+  $('#tab').innerHTML = '<div class=network-create><button class="btn primary" onclick=addAlloc()>+ Create Allocation</button></div><div class=network-allocs>' + (d.allocs.map(a => '<div class=network-alloc><span class=ip>' + esc(a.ip) + '</span><span class=port>' + a.port + '</span>' + (a.primary ? '<span class="badge g">Primary</span>' : '<button class="btn" onclick=\"setPrimary(\'' + a.id + '\')\">Make primary</button>') + '<button class="btn danger" onclick=\"delAlloc(\'' + a.id + '\')\">Remove port</button></div>').join('') || '<div class=nofile>No ports selected</div>') + '</div>';
+}
+async function autoPort() { try { const r = await api('/freeport?from=' + ((S() && S().address.port + 1) || 3000)); $('#a-port').value = r.port; } catch (e) { fail(e); } }
+async function addAlloc() {
+  const ips = ['0.0.0.0', '127.0.0.1', ...((net && net.lan) || [])];
+  const v = await modal({ title: 'Create Allocation', ok: 'Create Allocation', body: '<label>IP</label><select id=a-ip>' + ips.map(i => '<option value=' + esc(i) + '>' + (i === '0.0.0.0' ? '0.0.0.0 (all)' : esc(i)) + '</option>').join('') + '</select><label>Port</label><div class=auto-port><input id=a-port type=number min=1 max=65535 placeholder=25566><button type=button class=btn id=a-auto>Auto</button></div><label>Note</label><input id=a-note placeholder=Optional>',
+    onOpen(ov) { ov.querySelector('#a-auto').onclick = async () => { try { const r = await api('/freeport?from=' + ((S() && S().address.port + 1) || 3000)); ov.querySelector('#a-port').value = r.port; } catch (e) { fail(e); } }; },
+    collect(ov) { const port = Number(ov.querySelector('#a-port').value); if (!Number.isInteger(port) || port < 1 || port > 65535) { toast('Enter a port between 1 and 65535', 'bad'); return; } return { ip: ov.querySelector('#a-ip').value, port, notes: ov.querySelector('#a-note').value }; }
+  });
+  if (!v) return;
+  try { await post('/servers/' + R.id + '/network', v); toast('Allocation added'); await tNetwork(S()); await refresh(); } catch (e) { fail(e); }
+}
+async function saveNote(id, v) { try { await patch(`/servers/${R.id}/network`, { id, notes: v }); toast('Note saved'); } catch (e) { fail(e); } }
+async function setPrimary(id) { try { await patch(`/servers/${R.id}/network`, { id, primary: true }); toast('Primary allocation changed. Restart the server to use the new port.'); await refresh(); tNetwork(S()); } catch (e) { fail(e); } }
+async function delAlloc(id) { if (!await sure('Delete allocation?', 'This port will be released.')) return; try { await del(`/servers/${R.id}/network?id=${id}`); tNetwork(S()); } catch (e) { fail(e); } }
+
+/* ---------- saved database connections ---------- */
+async function tDatabases(s) {
+  let list; try { list = await api('/servers/' + R.id + '/databases'); } catch (e) { return fail(e); }
+  if (R.tab !== 'databases') return;
+  $('#tab').innerHTML = '<div class="toolbar"><span class="mut">Saved MySQL / MariaDB connections</span><span class="sp"></span><button class="btn primary sm" onclick="newDatabaseConnection()">+ Add connection</button></div>' +
+    '<div class="note">This stores connection details for an existing database server. It does not create a database on the remote host.</div><div class="card">' +
+    (list.map(d => '<div class="brow"><div class="bi"><div class="bn">' + esc(d.name) + '</div><div class="bm">' + esc(d.username) + ' · ' + esc(d.database) + ' · ' + esc(d.host) + ':' + d.port + '</div></div><button class="btn sm" onclick="showDatabaseConnection(\'' + d.id + '\')">Show details</button><button class="btn sm" onclick="copyDatabaseUri(\'' + d.id + '\')">Copy URI</button><button class="btn sm danger" onclick="deleteDatabaseConnection(\'' + d.id + '\')">Delete</button></div>').join('') || '<div class="nofile">No database connections saved</div>') + '</div>';
+}
+async function newDatabaseConnection() {
+  const v = await modal({ title: 'Add database connection', ok: 'Save connection', wide: true, body: '<label>Label</label><input id="db-label" maxlength="60" placeholder="e.g. Main database"><div class="two"><div><label>Host</label><input id="db-host" placeholder="127.0.0.1"></div><div><label>Port</label><input id="db-port" type="number" min="1" max="65535" value="3306"></div><div><label>Database name</label><input id="db-name" maxlength="64"></div><div><label>Username</label><input id="db-user" maxlength="128"></div></div><label>Password</label><input id="db-password" type="password" autocomplete="new-password">', collect(ov) { const port = Number(ov.querySelector('#db-port').value); if (!port || port > 65535) { toast('Enter a valid port', 'bad'); return; } return { name: ov.querySelector('#db-label').value, host: ov.querySelector('#db-host').value, port, database: ov.querySelector('#db-name').value, username: ov.querySelector('#db-user').value, password: ov.querySelector('#db-password').value }; } });
+  if (!v) return;
+  try { await post('/servers/' + R.id + '/databases', v); toast('Database connection saved'); tDatabases(S()); } catch (e) { fail(e); }
+}
+async function showDatabaseConnection(id) {
+  try { const d = await api('/servers/' + R.id + '/databases?show=' + encodeURIComponent(id)); await modal({ title: d.name, ok: 'Close', body: '<div class="kv"><span>Host</span><code>' + esc(d.host) + ':' + d.port + '</code><span>Database</span><code>' + esc(d.database) + '</code><span>Username</span><code>' + esc(d.username) + '</code><span>Password</span><code>' + esc(d.password) + '</code></div>' }); } catch (e) { fail(e); }
+}
+async function copyDatabaseUri(id) {
+  try { const d = await api('/servers/' + R.id + '/databases?show=' + encodeURIComponent(id)); copy('mysql://' + encodeURIComponent(d.username) + ':' + encodeURIComponent(d.password) + '@' + d.host + ':' + d.port + '/' + encodeURIComponent(d.database)); } catch (e) { fail(e); }
+}
+async function deleteDatabaseConnection(id) {
+  if (!await sure('Delete database connection?', 'This only removes the saved connection details. It does not delete the remote database.')) return;
+  try { await del('/servers/' + R.id + '/databases?id=' + encodeURIComponent(id)); toast('Database connection deleted'); tDatabases(S()); } catch (e) { fail(e); }
+}
+
+/* ---------- backups ---------- */
+async function tBackups(s) {
+  let d; try { d = await api(`/servers/${R.id}/backups`); } catch (e) { return fail(e); }
+  if (R.tab !== 'backups') return;
+  const working = d.backing || d.status === 'restoring';
+  $('#tab').innerHTML = `
+    <div class="toolbar"><span class="sp"></span><button class="btn primary sm" ${working ? 'disabled' : ''} onclick="newBackup()">+ Create Backup</button></div>
+    <div class="card">${d.backups.map(b => `<div class="brow"><div class="bi"><div class="bn">${b.locked ? '🔒 ' : ''}${esc(b.name)}</div><div class="bm">${fmt(b.size)} · ${when(b.created)}</div></div>
+      <a class="btn sm" href="/api/servers/${R.id}/backups?download=${b.id}">Download</a>
+      <button class="btn sm" onclick="lockBackup('${b.id}',${!b.locked})">${b.locked ? 'Unlock' : 'Lock'}</button>
+      <button class="btn sm" onclick="restoreBackup('${b.id}')">Restore</button>
+      <button class="btn sm danger" onclick="delBackup('${b.id}')">Delete</button></div>`).join('') || '<div class="nofile">No backups yet</div>'}</div>
+`;
+  if (working) tabTimer = setTimeout(() => { if (R.tab === 'backups') tBackups(S()); }, 1500);
+}
+async function newBackup() {
+  const v = await modal({ title: 'Create backup', ok: 'Start', body: `<label>Name (optional)</label><input id="bn" placeholder="e.g. Before update"><label>Ignore files (one per line, optional)</label><textarea id="bi" rows="3" placeholder="logs&#10;*.tmp&#10;cache/"></textarea>`, collect: ov => ({ name: ov.querySelector('#bn').value.trim(), ignore: ov.querySelector('#bi').value }) });
+  if (!v) return;
+  try { await post(`/servers/${R.id}/backups`, { op: 'create', ...v }); toast('Backup started'); setTimeout(() => tBackups(S()), 600); } catch (e) { fail(e); }
+}
+async function lockBackup(id, locked) { try { await post(`/servers/${R.id}/backups`, { op: 'lock', id, locked }); tBackups(S()); } catch (e) { fail(e); } }
+async function delBackup(id) { if (!await sure('Delete backup?', 'Backup file will be permanently deleted.')) return; try { await del(`/servers/${R.id}/backups?id=${id}`); tBackups(S()); } catch (e) { fail(e); } }
+async function restoreBackup(id) {
+  const s = S(); if (s.status !== 'offline') return toast('Stop the server first', 'bad');
+  if (!await sure('Restore backup?', 'ALL current server files will be replaced with this backup.', 'Restore')) return;
+  try { await post(`/servers/${R.id}/backups`, { op: 'restore', id, truncate: true }); toast('Restore started'); refresh(); setTimeout(() => tBackups(S()), 800); } catch (e) { fail(e); }
+}
+
+/* ---------- schedules ---------- */
+const cronStr = c => [c.minute, c.hour, c.dom, c.month, c.dow].join(' ');
+const taskLabel = t => t.action === 'command' ? `command: ${t.payload}` : t.action === 'power' ? `power: ${t.payload}` : 'backup';
+async function tSchedules(s) {
+  try { schCache = await api(`/servers/${R.id}/schedules`); } catch (e) { return fail(e); }
+  if (R.tab !== 'schedules') return;
+  $('#tab').innerHTML = `<div class="toolbar"><b>${schCache.length} schedules</b><span class="sp"></span><button class="btn primary sm" onclick="editSchedule(null)">+ New schedule</button></div>
+    ${schCache.map(c => `<div class="card sch"><div class="st"><b>${esc(c.name)}</b>${c.active ? '<span class="badge g">Active</span>' : '<span class="badge">Disabled</span>'}${c.onlyOnline ? '<span class="badge w">Only when online</span>' : ''}${c.running ? '<span class="badge b">Running</span>' : ''}</div>
+      <code>${esc(cronStr(c.cron))}</code>
+      <div class="meta"><span>Next: ${c.nextRun ? when(c.nextRun) : '—'}</span><span>Last: ${when(c.lastRun)}</span></div>
+      <div class="tk">${c.tasks.map(t => `<span class="badge">${esc(taskLabel(t))}${t.offset ? ' (+' + t.offset + 's)' : ''}</span>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" onclick="runSchedule('${c.id}')">Run now</button><button class="btn sm" onclick="editSchedule('${c.id}')">Edit</button><button class="btn sm danger" onclick="delSchedule('${c.id}')">Delete</button></div></div>`).join('') || '<div class="card"><div class="nofile">No schedules yet. Schedules can send commands, change power, or create backups on a timer.</div></div>'}
+    <div class="mut" style="font-size:12px;margin-top:8px">Times use the timezone of the machine running the panel.</div>`;
+}
+async function runSchedule(id) { try { await post(`/servers/${R.id}/schedules?run=${id}`); toast('Schedule started'); setTimeout(() => tSchedules(S()), 800); } catch (e) { fail(e); } }
+async function delSchedule(id) { if (!await sure('Delete schedule?', 'This schedule will be deleted.')) return; try { await del(`/servers/${R.id}/schedules?id=${id}`); tSchedules(S()); } catch (e) { fail(e); } }
+const PRESETS_CRON = [['Choose a preset...', ''], ['Every minute', '* * * * *'], ['Every 5 minutes', '*/5 * * * *'], ['Every hour', '0 * * * *'], ['Every 6 hours', '0 */6 * * *'], ['Every day at 04:00', '0 4 * * *'], ['Every Sunday at 04:00', '0 4 * * 0']];
+function taskRows(tasks) {
+  return tasks.map((t, i) => `<div class="trow2" data-i="${i}">
+    <select data-k="action"><option value="command"${t.action === 'command' ? ' selected' : ''}>Send command</option><option value="power"${t.action === 'power' ? ' selected' : ''}>Power</option><option value="backup"${t.action === 'backup' ? ' selected' : ''}>Backup</option></select>
+    ${t.action === 'power' ? `<select data-k="payload">${['start', 'stop', 'restart', 'kill'].map(x => `<option${t.payload === x ? ' selected' : ''}>${x}</option>`).join('')}</select>` : `<input data-k="payload" placeholder="${t.action === 'command' ? 'e.g. say The server will restart' : 'ignored files (optional), e.g. logs'}" value="${esc(t.payload || '')}">`}
+    <input data-k="offset" type="number" min="0" max="900" value="${t.offset || 0}" title="Delay (seconds)"><button type="button" class="ib bad" data-rm="${i}">✕</button></div>`).join('') || '<div class="mut" style="font-size:13px">No tasks</div>';
+}
+async function editSchedule(id) {
+  const ex = id ? schCache.find(x => x.id === id) : null;
+  const c = ex ? ex.cron : { minute: '0', hour: '4', dom: '*', month: '*', dow: '*' };
+  const tasks = ex ? ex.tasks.map(t => ({ ...t })) : [{ action: 'command', payload: '', offset: 0 }];
+  const v = await modal({
+    title: ex ? 'Edit schedules' : 'New schedule', ok: 'Save', wide: true,
+    body: `<label>Name</label><input id="sc-name" value="${esc(ex ? ex.name : '')}" placeholder="e.g. Daily restart">
+      <label>Schedule (cron)</label><select id="sc-preset">${PRESETS_CRON.map(([n, v]) => `<option value="${v}">${n}</option>`).join('')}</select>
+      <div class="cron5" style="margin-top:8px">${[['minute', 'Minute'], ['hour', 'Hour'], ['dom', 'Day (month)'], ['month', 'Month'], ['dow', 'Day (week)']].map(([k, l]) => `<div><small>${l}</small><input id="c-${k}" value="${esc(c[k])}"></div>`).join('')}</div>
+      <label class="chk"><input type="checkbox" id="sc-active" ${!ex || ex.active ? 'checked' : ''}> Active</label>
+      <label class="chk"><input type="checkbox" id="sc-online" ${ex && ex.onlyOnline ? 'checked' : ''}> Only run when the server is online</label>
+      <label>Tasks (run in order, delay in seconds)</label><div id="tk"></div><button type="button" class="btn soft sm" id="tk-add">+ Task</button>`,
+    onOpen(ov) {
+      const box = ov.querySelector('#tk'), draw = () => { box.innerHTML = taskRows(tasks); };
+      draw();
+      ov.querySelector('#sc-preset').onchange = e => { if (!e.target.value) return; e.target.value.split(' ').forEach((x, i) => { ov.querySelector('#c-' + ['minute', 'hour', 'dom', 'month', 'dow'][i]).value = x; }); };
+      ov.querySelector('#tk-add').onclick = () => { if (tasks.length < 10) { tasks.push({ action: 'command', payload: '', offset: 0 }); draw(); } };
+      box.addEventListener('input', e => { const row = e.target.closest('[data-i]'); if (!row || !e.target.dataset.k || e.target.tagName === 'SELECT') return; tasks[+row.dataset.i][e.target.dataset.k] = e.target.value; });
+      box.addEventListener('change', e => {
+        const row = e.target.closest('[data-i]'); if (!row || !e.target.dataset.k) return;
+        const t = tasks[+row.dataset.i]; t[e.target.dataset.k] = e.target.value;
+        if (e.target.dataset.k === 'action') { t.payload = t.action === 'power' ? 'restart' : ''; draw(); }
+      });
+      box.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { tasks.splice(+b.dataset.rm, 1); draw(); } });
+    },
+    collect(ov) {
+      const name = ov.querySelector('#sc-name').value.trim();
+      if (!name) { toast('Schedule name is required', 'bad'); return; }
+      if (!tasks.length) { toast('Add at least one task', 'bad'); return; }
+      const cron = {}; ['minute', 'hour', 'dom', 'month', 'dow'].forEach(k => { cron[k] = ov.querySelector('#c-' + k).value.trim() || '*'; });
+      return { name, cron, active: ov.querySelector('#sc-active').checked, onlyOnline: ov.querySelector('#sc-online').checked, tasks: tasks.map(t => ({ action: t.action, payload: t.payload || '', offset: Number(t.offset) || 0 })) };
+    }
+  });
+  if (!v) return;
+  try { if (ex) await patch(`/servers/${R.id}/schedules?id=${ex.id}`, v); else await post(`/servers/${R.id}/schedules`, v); toast('Schedule saved'); tSchedules(S()); } catch (e) { fail(e); }
+}
+
+/* ---------- startup ---------- */
+function tStartup(s) {
+  const vars = s.variables;
+  $('#tab').innerHTML = `<div class="card pad"><h3>Startup command</h3><div class="hint">Use <code>{{NAME}}</code> for variables. <code>{{SERVER_IP}}</code>, <code>{{SERVER_PORT}}</code> and <code>{{PORT}}</code> come from the primary allocation.</div>
+      <textarea id="st-cmd" rows="3" spellcheck="false" ${me.role === 'admin' ? '' : 'readonly'} style="font-family:ui-monospace,monospace">${esc(s.cmd)}</textarea>
+      <label>Preview (the command that will run)</label><div class="pre" id="st-prev"></div>
+      <label>Stop command (sent to console; blank = SIGTERM)</label><input id="st-stop" value="${esc(s.stopCmd)}" ${me.role === 'admin' ? '' : 'readonly'}></div>
+    <div class="card pad" style="margin-top:14px"><h3>GitHub uploader</h3><div class="hint">Clone a public repo into the server files. Auto sync pulls GitHub changes before each server starts. To run it, set the startup command to the repo folder, for example: <code>cd github-app &amp;&amp; npm start</code>.</div>
+      <label>GitHub repository URL</label><input id="gh-repo" placeholder="https://github.com/pemilik/repo">
+      <div class="two"><div><label>Branch</label><input id="gh-branch" value="main"></div><div><label>Folder inside the server</label><input id="gh-folder" value="github-app"></div></div>
+      <label style="display:flex;align-items:center;gap:8px"><input id="gh-auto" type="checkbox" style="width:auto;margin:0"> Auto sync before the server starts</label>
+      <div style="margin-top:12px"><button class="btn primary" onclick="uploadGitHub()" ${s.status !== 'offline' ? 'disabled' : ''}>Clone / sync from GitHub</button> ${s.status !== 'offline' ? '<span class="mut" style="font-size:12px">Stop the server first</span>' : ''}</div></div>
+    ${vars.length ? `<div class="vgrid">${vars.map(v => `<div class="var"><h4><span>${esc(v.name)}</span><code>{{${v.env}}}</code></h4><p>${esc(v.desc)}</p>
+      ${v.options ? `<select data-env="${v.env}">${v.options.map(o => `<option${o === v.value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input data-env="${v.env}" value="${esc(v.value)}">`}</div>`).join('')}</div>` : '<div class="mut" style="margin-top:12px">This egg has no variables.</div>'}
+    <div style="margin-top:16px"><button class="btn primary" onclick="saveStartup()">Save</button></div>`;
+  api('/servers/' + R.id + '/github').then(g => { $('#gh-repo').value = g.repo || ''; $('#gh-branch').value = g.branch || 'main'; $('#gh-folder').value = g.folder || 'github-app'; $('#gh-auto').checked = !!g.autoSync; }).catch(fail);
+  const prev = () => {
+    const env = { SERVER_IP: s.address ? s.address.ip : '0.0.0.0', SERVER_PORT: s.address ? String(s.address.port) : '', PORT: s.address ? String(s.address.port) : '', SERVER_PORTV6: s.address ? String(s.address.port + 1) : '', SERVER_ID: s.id };
+    document.querySelectorAll('[data-env]').forEach(i => { env[i.dataset.env] = i.value; });
+    $('#st-prev').textContent = $('#st-cmd').value.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, k) => env[k] !== undefined ? env[k] : m);
+  };
+  $('#tab').addEventListener('input', prev); $('#tab').addEventListener('change', prev); prev();
+}
+async function uploadGitHub() {
+  try { const r = await post('/servers/' + R.id + '/github', { repo: $('#gh-repo').value, branch: $('#gh-branch').value, folder: $('#gh-folder').value, autoSync: $('#gh-auto').checked }); toast('GitHub repository synced to ' + r.github.folder); await refresh(); } catch (e) { fail(e); }
+}
+async function saveStartup() {
+  const env = {}; document.querySelectorAll('[data-env]').forEach(i => { env[i.dataset.env] = i.value; });
+  try { await patch(`/servers/${R.id}`, me.role === 'admin' ? { cmd: $('#st-cmd').value, stopCmd: $('#st-stop').value, env } : { env }); toast('Startup settings saved. Restart the server for changes to take effect.'); await refresh(); } catch (e) { fail(e); }
+}
+
+/* ---------- settings ---------- */
+function tSettings(s) {
+  const egg = eggs.find(e => e.id === s.egg);
+  setTimeout(dockerStateNote, 0);
+  $('#tab').innerHTML = `<div class="two"><div class="card pad"><h3>Server details</h3>
+      <label style="margin-top:0">Name</label><input id="s-name" value="${esc(s.name)}"><label>Description</label><input id="s-desc" value="${esc(s.description || '')}">
+      <div style="margin-top:16px"><button class="btn primary" onclick="saveSettings()">Save</button></div></div>
+    </div>
+    ${egg && egg.installs ? `<div class="card pad" style="margin-top:14px"><h3>Reinstall</h3><div class="hint">World and server configuration files are preserved.</div>
+      ${egg.support && !egg.support.ok ? `<div class="note w">${esc(egg.support.reason)}</div>` : ''}
+      <button class="btn" onclick="reinstall()" ${s.status !== 'offline' ? 'disabled' : ''}>Reinstall</button> ${s.status !== 'offline' ? '<span class="mut" style="font-size:12px">Stop the server first</span>' : ''}</div>` : ''}
+    <div class="card pad" style="margin-top:14px"><h3>Change Egg</h3><div class="hint">Startup command and variables will reset to the new egg defaults. Server files are preserved.</div>
+      <select id="ce-egg">${eggs.map(e => `<option value="${e.id}" ${e.id === s.egg ? 'selected' : ''}>${esc(e.icon + ' ' + e.name)}</option>`).join('')}</select>
+      <label class="chk"><input type="checkbox" id="ce-files" checked> Add new egg sample files (if they do not already exist)</label>
+      <label class="chk"><input type="checkbox" id="ce-install" checked> Run egg installer (if available, e.g. Bedrock)</label>
+      <div style="margin-top:14px"><button class="btn" onclick="changeEgg()" ${s.status !== 'offline' ? 'disabled' : ''}>Change Egg</button> ${s.status !== 'offline' ? '<span class="mut" style="font-size:12px">Stop the server first</span>' : ''}</div></div>
+    ${me.role === 'admin' ? `<div class="card pad" style="margin-top:14px"><h3>🐳 Docker mode</h3>
+      <div id="dk-state" class="note">Checking Docker...</div>
+      <label class="chk" style="margin-top:0"><input type="checkbox" id="dk-on" ${s.docker.enabled ? 'checked' : ''}> Run this server in Docker</label>
+      <label>Docker image (blank = egg default)</label><input id="dk-img" placeholder="${esc(s.docker.defaultImage)}" value="${esc(s.docker.image)}" spellcheck="false">
+      <div style="margin-top:14px"><button class="btn primary" onclick="saveDocker()">Save</button></div></div>`
+    : `<div class="card pad" style="margin-top:14px"><h3>🐳 Docker mode</h3><div class="mut">${s.docker.enabled ? 'Active: this server is running in Docker (' + esc(s.docker.image || s.docker.defaultImage) + ').' : 'Inactive: this server runs directly on the machine.'}</div></div>`}
+    ${me.role === 'admin' ? `<div class="card pad" style="margin-top:14px;border-color:rgba(239,83,80,.35)"><h3>Danger zone</h3><div class="hint">All files and backups will be permanently deleted.</div><button class="btn danger" onclick="delSrv()">Delete server</button></div>` : ''}`;
+}
+async function dockerStateNote() {
+  const el = $('#dk-state'); if (!el) return;
+  try {
+    const d = await api('/docker');
+    el.className = 'note' + (d.available ? ' g' : ' w');
+    el.textContent = d.available ? `Docker ${d.version} available on this machine.` : `Docker unavailable: ${d.error}. Install Docker and make sure the daemon is running.`;
+  } catch { el.textContent = 'Unable to check Docker.'; }
+}
+async function saveDocker() {
+  try { await patch(`/servers/${R.id}`, { docker: { enabled: $('#dk-on').checked, image: $('#dk-img').value.trim() } }); await refresh(); toast('Docker mode saved. It takes effect on the next start.'); } catch (e) { fail(e); }
+}
+async function changeEgg() {
+  const id = $('#ce-egg').value, s = S(), egg = eggs.find(e => e.id === id); if (!egg) return;
+  if (!await sure('Change egg?', `${s.eggName} → ${egg.name}. Startup command and variables will reset to the new egg defaults. Files will be kept.`, 'Change egg')) return;
+  try { await post(`/servers/${R.id}/egg`, { egg: id, sampleFiles: $('#ce-files').checked, install: $('#ce-install').checked }); toast('Egg changed'); await refresh(); location.hash = `#/server/${R.id}/console`; } catch (e) { fail(e); }
+}
+async function saveSettings() { try { await patch(`/servers/${R.id}`, { name: $('#s-name').value, description: $('#s-desc').value }); await refresh(); toast('Saved'); } catch (e) { fail(e); } }
+async function reinstall() {
+  if (!await sure('Reinstall server?', 'The server binary will be downloaded again. World and configuration files are preserved.', 'Reinstall')) return;
+  try { await post(`/servers/${R.id}/reinstall`); toast('Installation started. Check the Console tab.'); location.hash = `#/server/${R.id}/console`; } catch (e) { fail(e); }
+}
+async function delSrv() {
+  if (!await sure('Delete server?', `"${S().name}" and all of its files will be permanently deleted.`)) return;
+  try { await del(`/servers/${R.id}`); toast('Server deleted'); await refresh(); location.hash = '#/'; } catch (e) { fail(e); }
+}
+
+/* ---------- activity (per server) ---------- */
+async function tActivity(s) {
+  let l; try { l = await api(`/servers/${R.id}/activity`); } catch (e) { return fail(e); }
+  if (R.tab !== 'activity') return;
+  $('#tab').innerHTML = `<div class="card">${l.map(e => `<div class="ev"><span class="badge ${e.event.startsWith('auth') ? 'b' : 'g'}">${esc(e.event.split(':')[0])}</span><div class="d">${esc(e.desc)}<div class="mut" style="font-size:12px">${esc(e.event)} · ${esc(e.user || 'system')} · ${esc(e.ip)}</div></div><div class="t" title="${when(e.t)}">${ago(e.t)}</div></div>`).join('') || '<div class="nofile">No activity yet</div>'}</div>`;
+}
+
+
+if (location.pathname === '/reset-password') showReset(); else init();
+</script>
+</body>
+</html>

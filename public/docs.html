@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1217">
+<title>API Docs · Drix Panel</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1217;--panel:#151d26;--line:#243040;--text:#d9e2ec;--muted:#91a0b1;--green:#46b870;--code:#080c10}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}a{color:#80d69b;text-decoration:none}.nav{position:sticky;top:0;background:#111820;border-bottom:1px solid var(--line);padding:12px max(16px,calc((100% - 1000px)/2));display:flex;align-items:center;gap:18px}.brand{font-weight:800;color:#fff;letter-spacing:.1em}.brand b{color:var(--green)}.nav .sp{flex:1}.page{max-width:1000px;margin:auto;padding:28px 16px 60px}h1{font-size:27px;margin:0 0 4px}h2{font-size:19px;margin:0 0 12px}h3{font-size:15px;margin:18px 0 6px}.mut{color:var(--muted)}.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:14px}.callout{border-left:3px solid var(--green);padding:10px 12px;background:rgba(70,184,112,.08);border-radius:6px}.code{padding:14px;background:var(--code);border:1px solid var(--line);border-radius:9px;overflow:auto;white-space:pre;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}.method{display:inline-block;padding:2px 8px;border-radius:5px;background:rgba(70,184,112,.12);color:#9de2b2;font:700 12px ui-monospace,monospace}ul{padding-left:20px}.foot{margin-top:22px;color:var(--muted);font-size:13px}@media(max-width:560px){.nav{padding:12px 14px}.page{padding:20px 12px 44px}.card{padding:14px}.code{font-size:12px}}
+</style>
+</head>
+<body>
+<header class="nav"><a class="brand" href="/administration">DRIX <b>PANEL</b></a><span class="sp"></span><a href="/administration">Administration</a><a href="/">User panel</a></header>
+<main class="page">
+  <h1>API documentation</h1><div class="mut">Create accounts and servers from an external script or application.</div>
+  <section class="card"><h2>Authentication</h2><p>Use an API key created by an administrator from the account dashboard. Send it as a bearer token with every request. This page uses your existing admin session and does not ask for credentials again.</p>
+    <div class="callout">An admin API key has administrator permissions. Store it as a secret, do not commit it to source control, and revoke it from the account dashboard if it is exposed.</div>
+    <h3>Set environment variables</h3><pre class="code">export PANEL_URL="https://your-panel.example"
+export DRIX_API_KEY="drix_your_admin_api_key"</pre>
+    <p>All endpoints below expect <code>Content-Type: application/json</code>. Replace the sample URL and key with your own values.</p>
+  </section>
+  <section class="card"><h2>Create an account</h2><p><span class="method">POST</span> <code>/api/admin/users</code></p><pre class="code">curl -X POST "$PANEL_URL/api/admin/users" \
+  -H "Authorization: Bearer $DRIX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"choose-a-strong-password","role":"user"}'</pre>
+    <p class="mut">Required: <code>email</code> and a password of at least 8 characters. <code>role</code> can be <code>user</code> or <code>admin</code>; it defaults to <code>user</code>. The response includes the new account <code>id</code>.</p>
+  </section>
+  <section class="card"><h2>Create a server</h2><p><span class="method">POST</span> <code>/api/servers</code></p><pre class="code">curl -X POST "$PANEL_URL/api/servers" \
+  -H "Authorization: Bearer $DRIX_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"my-server","owner":"ACCOUNT_ID_FROM_PREVIOUS_RESPONSE","egg":"nodejs"}'</pre>
+    <p class="mut">Required: <code>name</code>. Use the account <code>id</code> from the create-account response for <code>owner</code>. If omitted, the server belongs to the admin making the request. The <code>egg</code> defaults to <code>nodejs</code>.</p>
+    <h3>Optional fields</h3><p><code>description</code>, <code>ip</code>, <code>port</code>, <code>ram</code>, <code>cpu</code>, <code>disk</code>, <code>portLimit</code>, <code>backupLimit</code>, <code>env</code>, and <code>docker</code>. If <code>port</code> is omitted, the panel selects an available port.</p>
+  </section>
+  <section class="card"><h2>List accounts or servers</h2><p><span class="method">GET</span> <code>/api/admin/users</code> lists accounts. <span class="method">GET</span> <code>/api/servers</code> lists servers.</p><pre class="code">curl "$PANEL_URL/api/admin/users" \
+  -H "Authorization: Bearer $DRIX_API_KEY"</pre></section>
+  <p class="foot">Responses are JSON. The panel returns an error status and an <code>error</code> field when a request is invalid or not authorized.</p>
+</main>
+</body>
+</html>
