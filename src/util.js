@@ -158,9 +158,11 @@ async function unzipFile(file, dest, { keep = [], onFile, maxBytes = 0 } = {}) {
 /* ---------------- http ---------------- */
 function request(url, { headers = {}, timeout = 20000, maxRedirects = 5 } = {}) {
   return new Promise((ok, no) => {
+    const initialHost = new URL(url).host;
     const go = (u, left) => {
       const lib = u.startsWith('https') ? https : http;
-      const req = lib.get(u, { headers: { 'User-Agent': UA, ...headers }, timeout }, res => {
+      const safeHeaders = new URL(u).host === initialHost ? headers : Object.fromEntries(Object.entries(headers).filter(([k]) => !['x-api-key', 'authorization'].includes(k.toLowerCase())));
+      const req = lib.get(u, { headers: { 'User-Agent': UA, ...safeHeaders }, timeout }, res => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
           if (left <= 0) return no(new Error('Terlalu banyak redirect'));

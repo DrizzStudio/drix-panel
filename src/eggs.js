@@ -146,6 +146,63 @@ const publicEgg = e => ({
   stop: e.stop, startup: startupFor(e), variables: e.variables, installs: !!e.installer,
   support: e.platformCheck ? e.platformCheck() : { ok: true }
 });
+let importedFile = '';
 const list = () => Object.values(EGGS).map(publicEgg);
+const loadImported = file => {
+  importedFile = file;
+  let entries = []; try { const data = JSON.parse(fs.readFileSync(file, 'utf8')); entries = Array.isArray(data) ? data : (data.eggs || []); } catch {}
+  for (const egg of entries) if (egg && /^[a-z0-9][a-z0-9_-]{1,49}$/.test(egg.id) && !EGGS[egg.id]) EGGS[egg.id] = { ...egg, imported: true };
+};
+function importEgg(input) {
+  let raw = input;
+  if (raw && raw.attributes) raw = raw.attributes;
+  if (raw && Array.isArray(raw.eggs)) {
+    if (raw.eggs.length !== 1) throw new Error('Import one egg JSON at a time');
+    raw = raw.eggs[0]; if (raw && raw.attributes) raw = raw.attributes;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Egg JSON must be an object');
+  const name = String(raw.name || raw.Name || '').trim().slice(0, 80);
+  if (!name) throw new Error('Egg name is required');
+  const slug = String(raw.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 50);
+  const id = slug || 'imported-egg';
+  if (EGGS[id]) throw new Error(`Egg ID "${id}" already exists`);
+  const vars = Array.isArray(raw.variables) ? raw.variables : [];
+  const variables = vars.map(v => ({
+    name: String(v.name || v.label || v.env || v.env_variable || 'Variable').slice(0, 100),
+    env: String(v.env || v.env_variable || v.envVariable || '').toUpperCase(),
+    default: String(v.default !== undefined ? v.default : (v.default_value !== undefined ? v.default_value : '')),
+    desc: String(v.desc || v.description || '').slice(0, 500),
+    ...(Array.isArray(v.options) && v.options.length ? { options: v.options.map(x => String(x)) } : {})
+  })).filter(v => /^[A-Z_][A-Z0-9_]{0,63}$/.test(v.env));
+  const startupRaw = raw.startup || raw.startup_command || '';
+  const startup = typeof startupRaw === 'string' ? startupRaw : String(startupRaw.linux || startupRaw.docker || startupRaw.win32 || '');
+  if (!startup.trim()) throw new Error('Egg startup command is required');
+  const docker = raw.docker_images || raw.dockerImages || {};
+  const image = String(raw.image || raw.dockerImage || (typeof docker === 'string' ? docker : Object.values(docker)[0]) || 'node:20-bookworm-slim').slice(0, 200);
+  const description = String(raw.description || raw.desc || '').slice(0, 500);
+  const minecraft = !!raw.minecraft || /minecraft/i.test(name);
+  const configRaw = raw.config && (raw.config.files || raw.config) || {};
+  const config = [];
+  for (const [file, spec] of Object.entries(configRaw)) {
+    if (!spec || typeof spec !== 'object' || !spec.find || typeof spec.find !== 'object') continue;
+    const find = Object.fromEntries(Object.entries(spec.find).filter(([k, v]) => /^[A-Za-z0-9_.-]{1,100}$/.test(k) && typeof v === 'string'));
+    if (Object.keys(find).length) config.push({ file, find });
+  }
+  const egg = {
+    id, name, icon: String(raw.icon || ''), image, description, minecraft,
+    defaultPort: Number(raw.defaultPort) || (minecraft ? (/bedrock/i.test(name) ? 19132 : 25565) : 3000),
+    proto: raw.proto === 'udp' || /bedrock/i.test(name) ? 'udp' : 'tcp',
+    stop: String(raw.stop || (raw.config && raw.config.stop) || ''),
+    startup: { linux: startup, win32: startup }, variables, files: {}, config
+  };
+  if (importedFile) {
+    const current = Object.values(EGGS).filter(e => e.imported);
+    current.push({ ...egg, imported: true });
+    fs.mkdirSync(path.dirname(importedFile), { recursive: true });
+    fs.writeFileSync(importedFile, JSON.stringify(current, null, 2) + '\n');
+  }
+  egg.imported = true; EGGS[id] = egg;
+  return publicEgg(egg);
+}
 
-module.exports = { get, list, startupFor, publicEgg, EGGS };
+module.exports = { get, list, startupFor, publicEgg, EGGS, loadImported, importEgg };

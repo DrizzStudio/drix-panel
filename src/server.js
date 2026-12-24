@@ -11,6 +11,7 @@ const U = require('./util');
 const Eggs = require('./eggs');
 
 const DATA = process.env.DRIX_DATA || path.join(os.homedir(), '.drix-panel');
+Eggs.loadImported(path.join(DATA, 'eggs.json'));
 const SERVERS_DIR = path.join(DATA, 'servers');
 const BACKUPS_DIR = path.join(DATA, 'backups');
 const ACT_DIR = path.join(DATA, 'activity');
@@ -423,11 +424,12 @@ function start(opts = {}) {
     for (const [id, r] of rts) {
       if (!r.proc || !r.docker || dockerBusy.has(id)) continue;
       dockerBusy.add(id);
-      execFile('docker', ['stats', '--no-stream', '--format', '{{.CPUPerc}};{{.MemUsage}}', 'drix-' + id], { timeout: 8000 }, (err, out) => {
+      execFile('docker', ['stats', '--no-stream', '--format', '{{.CPUPerc}};{{.MemUsage}};{{.NetIO}}', 'drix-' + id], { timeout: 8000 }, (err, out) => {
         dockerBusy.delete(id);
         if (err || !r.proc) return;
-        const [c, m] = String(out).trim().split(';');
-        r.stats = { cpu: Math.round((parseFloat(c) || 0) * 10) / 10, mem: parseMem(String(m || '').split('/')[0]) };
+        const [c, m, n] = String(out).trim().split(';');
+        const [netIn, netOut] = String(n || '').split('/').map(x => parseMem(x));
+        r.stats = { cpu: Math.round((parseFloat(c) || 0) * 10) / 10, mem: parseMem(String(m || '').split('/')[0]), netIn: netIn || 0, netOut: netOut || 0 };
       });
     }
   }, 3000).unref();
@@ -445,7 +447,7 @@ function start(opts = {}) {
     const r = rt(s.id);
     if (r.proc) return;
     if (r.status === 'installing' || r.status === 'restoring') throw new HttpError(409, 'Server sedang ' + r.status);
-    if (s.github && s.github.autoSync) { try { const out = syncGithub(s); log(r, '[drix] GitHub sync (' + s.github.folder + '): ' + (out || 'selesai') + '\n'); } catch (e) { log(r, '[drix] GitHub sync gagal: ' + e.message + '\n'); throw new HttpError(409, 'Sync GitHub gagal: ' + e.message); } }
+    if (!Eggs.get(s.egg).minecraft && s.github && s.github.autoSync) { try { const out = syncGithub(s); log(r, '[drix] GitHub sync (' + s.github.folder + '): ' + (out || 'selesai') + '\n'); } catch (e) { log(r, '[drix] GitHub sync gagal: ' + e.message + '\n'); throw new HttpError(409, 'Sync GitHub gagal: ' + e.message); } }
     const bin = binaryOf(s);
     if (bin && !fs.existsSync(bin)) { log(r, '\n[drix] bedrock_server belum dipasang. Tekan Reinstall di tab Settings.\n'); throw new HttpError(409, 'Bedrock belum dipasang, guna Reinstall di Settings'); }
     const env = envFor(s);
@@ -669,6 +671,7 @@ function start(opts = {}) {
       id: s.id, name: s.name, description: s.description, egg: egg.id, eggName: egg.name, proto: egg.proto, minecraft: !!egg.minecraft,
       status: r.status, startedAt: r.startedAt, uptime: r.startedAt ? Date.now() - r.startedAt : 0,
       cpu: r.stats ? r.stats.cpu : 0, mem: r.stats ? r.stats.mem : 0, disk: r.disk || 0, backing: r.backing,
+      netTraffic: r.docker && r.stats ? { inbound: r.stats.netIn || 0, outbound: r.stats.netOut || 0 } : null,
       address: p ? { ip: p.ip, port: p.port } : null,
       cmd: s.cmd, stopCmd: s.stopCmd || '', preview: subst(s.cmd, env), backupLimit: s.backupLimit, dir: dirOf(s.id),
       owner: s.owner, ownerEmail: (users.find(u => u.id === s.owner) || {}).email || '-', limits: s.limits, portLimit: s.portLimit || 0,
@@ -793,6 +796,30 @@ function start(opts = {}) {
       if (!req.user) throw new HttpError(401, 'unauthorized');
 
       if (p === '/api/me' && req.method === 'GET') return json(res, 200, { ok: true, user: pubUser(req.user) });
+      if (p === '/api/me' && req.method === 'DELETE') {
+        const u = req.user, b = await readJSONBody(req);
+        if (!checkPw(u, b.password || '')) throw new HttpError(401, 'Password semasa salah');
+        if (u.role === 'admin' && users.filter(x => x.role === 'admin').length <= 1) throw new HttpError(409, 'Create another administrator before deleting this account');
+        const owned = db.filter(x => x.owner === u.id);
+        for (const sv of owned) {
+          const r = rt(sv.id); clearTimeout(r.stopTimer); r.restart = false; resume(r);
+          if (r.proc) {
+            if (r.docker) spawnSync('docker', ['rm', '-f', cname(sv)], { timeout: 15000, stdio: 'ignore' });
+            killTree(r.proc, 'SIGKILL');
+          }
+          for (const c of r.clients) { try { c.end(); } catch {} }
+          r.clients.clear();
+          clearTimeout(actTimers.get(sv.id)); actTimers.delete(sv.id); acts.delete(sv.id);
+          fs.rmSync(dirOf(sv.id), { recursive: true, force: true });
+          fs.rmSync(bdir(sv.id), { recursive: true, force: true });
+          fs.rmSync(actFile(sv.id), { force: true });
+          rts.delete(sv.id);
+        }
+        db = db.filter(x => x.owner !== u.id); save();
+        users = users.filter(x => x.id !== u.id); saveUsers(); dropSessions(u.id); twoFactorSetup.delete(u.id);
+        res.setHeader('Set-Cookie', 'drix=; HttpOnly; Path=/; Max-Age=0');
+        return json(res, 200, { ok: true, deletedServers: owned.length });
+      }
       if (p === '/api/me/2fa' && req.method === 'GET') { const t = req.user.twoFactor; return json(res, 200, { enabled: !!(t && t.enabled), recoveryLeft: t && t.enabled ? (t.recovery || []).length : 0 }); }
       if (p === '/api/me/2fa/setup' && req.method === 'POST') {
         const u = req.user, b = await readJSONBody(req); if (u.twoFactor && u.twoFactor.enabled) throw new HttpError(409, '2FA sudah diaktifkan');
@@ -878,6 +905,15 @@ function start(opts = {}) {
       if (p === '/api/admin/smtp/test' && req.method === 'POST') { needAdmin(req); const body = await readJSONBody(req), to = String(body.to || '').trim().toLowerCase(); if (!EMAIL_RE.test(to)) throw new HttpError(400, 'Email penerima ujian tidak sah'); try { await sendSmtpMail(cfg.smtp || {}, to, 'Ujian SMTP Drix Panel', 'Konfigurasi SMTP anda berjaya menghantar email ujian.'); return json(res, 200, { ok: true }); } catch (e) { throw new HttpError(400, 'Ujian SMTP gagal: ' + e.message); } }
       if (p === '/api/system') {
         return json(res, 200, { cpus: Math.max(1, os.cpus().length), load: os.loadavg()[0], total: os.totalmem(), free: os.freemem(), uptime: os.uptime(), host: os.hostname(), platform: process.platform, arch: process.arch });
+      }
+      if (p === '/api/admin/eggs/import' && req.method === 'POST') {
+        needAdmin(req);
+        const body = await readJSONBody(req, 2e6);
+        try {
+          const egg = Eggs.importEgg(body.egg);
+          act('_panel', 'egg:import', `Imported egg: ${egg.name} (${egg.id})`, req);
+          return json(res, 201, egg);
+        } catch (e) { throw new HttpError(400, 'Egg import failed: ' + e.message); }
       }
       if (p === '/api/eggs') return json(res, 200, Eggs.list());
       if (p === '/api/netinfo') return json(res, 200, { lan: lanIps(), publicIp: await publicIp(), host: os.hostname(), tunnel: req.user.role === 'admin' ? tunnelInfo : null });
@@ -998,7 +1034,192 @@ function start(opts = {}) {
       const s = find(m[1]), r = rt(s.id), a = m[2];
       if (!canAccess(req.user, s)) throw new HttpError(404, 'Server not found');
 
+
+      if (a === 'addons') {
+        if (s.egg !== 'bedrock') throw new HttpError(400, 'Addons tersedia hanya untuk egg Minecraft Bedrock');
+        const apiKey = String(process.env.CURSEFORGE_API_KEY || '').trim();
+        if (!apiKey) throw new HttpError(503, 'Set CURSEFORGE_API_KEY before using CurseForge Addons');
+        if (req.method === 'GET') {
+          const term = String(q.get('search') || '').trim().slice(0, 100);
+          const index = Math.max(0, Math.min(9900, Number(q.get('index')) || 0));
+          const url = new URL('https://api.curseforge.com/v1/mods/search');
+          url.searchParams.set('gameId', '78022'); url.searchParams.set('classId', '4984');
+          url.searchParams.set('pageSize', '20'); url.searchParams.set('index', String(index));
+          if (term) url.searchParams.set('searchFilter', term);
+          try {
+            const data = await U.getJSON(url.toString(), { headers: { 'x-api-key': apiKey, Accept: 'application/json' } });
+            return json(res, 200, { data: (data.data || []).map(x => ({ id: x.id, name: x.name, summary: x.summary, author: (x.authors || []).map(a => a.name).join(', '), url: x.links && x.links.websiteUrl, logo: x.logo && x.logo.url, downloads: x.downloadCount })), total: data.pagination && data.pagination.totalCount || 0 });
+          } catch (e) { throw new HttpError(502, 'CurseForge search failed: ' + e.message); }
+        }
+        if (req.method === 'POST') {
+          if (r.proc || r.status !== 'offline') throw new HttpError(409, 'Stop the server before installing an addon');
+          const b = await readJSONBody(req), modId = Number(b.modId);
+          if (!Number.isSafeInteger(modId) || modId < 1) throw new HttpError(400, 'Invalid CurseForge addon');
+          const headers = { 'x-api-key': apiKey, Accept: 'application/json' };
+          let file;
+          try {
+            const files = (await U.getJSON(`https://api.curseforge.com/v1/mods/${modId}/files?pageSize=50&index=0`, { headers })).data || [];
+            file = files.filter(x => /\.(mcaddon|mcpack)$/i.test(String(x.fileName || ''))).sort((a, b) => String(b.fileDate || '').localeCompare(String(a.fileDate || '')))[0];
+          }
+          catch (e) { throw new HttpError(502, 'Could not load CurseForge file: ' + e.message); }
+          const fileName = String(file && file.fileName || '');
+          if (!file) throw new HttpError(404, 'No .mcaddon or .mcpack file is available for this CurseForge project');
+          if (!/\.(mcaddon|mcpack)$/i.test(fileName)) throw new HttpError(400, 'CurseForge file is not a .mcaddon or .mcpack Bedrock package');
+          let downloadUrl = file.downloadUrl;
+          if (!downloadUrl) {
+            try { downloadUrl = (await U.getJSON(`https://api.curseforge.com/v1/mods/${modId}/files/${file.id}/download-url`, { headers })).data; }
+            catch (e) { throw new HttpError(502, 'CurseForge did not provide a download URL: ' + e.message); }
+          }
+          if (typeof downloadUrl !== 'string' || !/^https:\/\//i.test(downloadUrl)) throw new HttpError(400, 'CurseForge download URL is unavailable');
+          const temp = path.join(os.tmpdir(), 'drix-addon-' + rid()), staging = temp + '-unpack';
+          fs.mkdirSync(temp, { recursive: true });
+          try {
+            const archive = path.join(temp, 'addon.zip');
+            await U.download(downloadUrl, archive, null, { headers: { 'x-api-key': apiKey }, timeout: 60000 });
+            if (fs.statSync(archive).size > 200 * 1024 * 1024) throw new Error('Addon archive exceeds 200 MB');
+            await U.unzipFile(archive, staging, { maxBytes: 500 * 1024 * 1024 });
+            const expandNested = async dir => {
+              let entries; try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+              for (const e of entries) {
+                const item = path.join(dir, e.name);
+                if (e.isDirectory() && !e.isSymbolicLink()) await expandNested(item);
+                else if (e.isFile() && /\.mcpack$/i.test(e.name)) {
+                  const nested = item + '-unpacked';
+                  await U.unzipFile(item, nested, { maxBytes: 500 * 1024 * 1024 });
+                  await expandNested(nested);
+                }
+              }
+            };
+            await expandNested(staging);
+            const packs = [];
+            const scan = async dir => {
+              let entries; try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+              if (entries.some(e => e.isFile() && e.name.toLowerCase() === 'manifest.json')) { packs.push(dir); return; }
+              for (const e of entries) if (e.isDirectory() && !e.isSymbolicLink()) await scan(path.join(dir, e.name));
+            };
+            await scan(staging);
+            if (!packs.length) throw new Error('No Bedrock pack manifest was found in the download');
+            const worldName = String(s.env.LEVEL_NAME || 'Bedrock level'), worldDir = safe(s.id, 'worlds/' + worldName), installed = [];
+            for (const [i, packDir] of packs.entries()) {
+              const manifest = JSON.parse(fs.readFileSync(path.join(packDir, 'manifest.json'), 'utf8'));
+              if (!manifest.header || !manifest.header.uuid || !Array.isArray(manifest.header.version)) continue;
+              const types = (manifest.modules || []).map(x => String(x.type || '').toLowerCase());
+              const kind = types.some(x => x === 'resources' || x === 'resources_pack') ? 'resource' : 'behavior';
+              const folder = kind === 'resource' ? 'resource_packs' : 'behavior_packs';
+              const baseName = String(manifest.header.name || path.basename(packDir)).replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 80) || `addon-${i + 1}`;
+              const dest = safe(s.id, `${folder}/${baseName}-${String(manifest.header.uuid).slice(0, 8)}`);
+              fs.rmSync(dest, { recursive: true, force: true }); fs.cpSync(packDir, dest, { recursive: true });
+              fs.mkdirSync(worldDir, { recursive: true });
+              const listFile = path.join(worldDir, kind === 'resource' ? 'world_resource_packs.json' : 'world_behavior_packs.json');
+              let list = []; try { list = JSON.parse(fs.readFileSync(listFile, 'utf8')); if (!Array.isArray(list)) list = []; } catch {}
+              const entry = { pack_id: manifest.header.uuid, version: manifest.header.version };
+              if (!list.some(x => x.pack_id === entry.pack_id)) list.push(entry);
+              fs.writeFileSync(listFile, JSON.stringify(list, null, 2) + '\n');
+              installed.push({ name: manifest.header.name || baseName, kind });
+            }
+            if (!installed.length) throw new Error('No valid Bedrock pack manifests found');
+            act(s.id, 'server:addon.install', `CurseForge addon installed: ${fileName}`, req);
+            return json(res, 200, { ok: true, installed });
+          } catch (e) { throw new HttpError(400, 'Addon install failed: ' + e.message); }
+          finally { fs.rmSync(temp, { recursive: true, force: true }); fs.rmSync(staging, { recursive: true, force: true }); }
+        }
+      }
+
+      if (a === 'plugins') {
+        if (!['paper', 'velocity'].includes(s.egg)) throw new HttpError(400, 'Modrinth plugins are available only for Paper and Velocity');
+        const loader = s.egg, headers = { Accept: 'application/json', 'User-Agent': 'DrixPanel/0.1.0 (plugin installer)' };
+        if (req.method === 'GET') {
+          if (q.has('project')) {
+            const project = String(q.get('project') || ''), chosenLoader = String(q.get('loader') || loader), gameVersion = String(q.get('gameVersion') || '');
+            const allowed = s.egg === 'paper' ? ['paper', 'spigot', 'bukkit'] : ['velocity'];
+            if (!/^[A-Za-z0-9_-]{2,64}$/.test(project) || !allowed.includes(chosenLoader)) throw new HttpError(400, 'Invalid plugin compatibility selection');
+            if (gameVersion && !/^\d+(?:\.\d+){1,3}$/.test(gameVersion)) throw new HttpError(400, 'Invalid Minecraft version');
+            const versionsUrl = new URL(`https://api.modrinth.com/v2/project/${encodeURIComponent(project)}/version`);
+            versionsUrl.searchParams.set('loaders', JSON.stringify([chosenLoader]));
+            if (gameVersion) versionsUrl.searchParams.set('game_versions', JSON.stringify([gameVersion]));
+            try {
+              const all = await U.getJSON(versionsUrl.toString(), { headers });
+              const versions = (Array.isArray(all) ? all : []).filter(v => v.status === 'listed' && Array.isArray(v.loaders) && v.loaders.includes(chosenLoader) && Array.isArray(v.files) && v.files.some(f => /\.jar$/i.test(String(f.filename || ''))));
+              const gameVersions = [...new Set(versions.flatMap(v => v.game_versions || []))].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+              return json(res, 200, { loader: chosenLoader, gameVersions, latest: versions[0] ? { version: versions[0].version_number, name: versions[0].name } : null, compatible: versions.length > 0 });
+            } catch (e) { throw new HttpError(502, 'Could not load compatible plugin versions: ' + e.message); }
+          }
+          const term = String(q.get('search') || '').trim().slice(0, 100);
+          const url = new URL('https://api.modrinth.com/v2/search');
+          url.searchParams.set('limit', '20'); url.searchParams.set('index', 'relevance');
+          url.searchParams.set('facets', JSON.stringify([[`categories:${loader}`], ['project_type:plugin']]));
+          if (term) url.searchParams.set('query', term);
+          try {
+            let data = { hits: [] }, searchError = '';
+            if (q.get('installed') !== '1') {
+              try { data = await U.getJSON(url.toString(), { headers }); } catch (e) { searchError = 'Modrinth search unavailable: ' + e.message; }
+            }
+            const dir = safe(s.id, 'plugins'); let installed = [];
+            try { installed = fs.readdirSync(dir, { withFileTypes: true }).filter(x => x.isFile() && x.name.toLowerCase().endsWith('.jar')).map(x => { const st = fs.statSync(path.join(dir, x.name)); return { filename: x.name, size: st.size, modified: st.mtimeMs }; }).sort((a, b) => a.filename.localeCompare(b.filename)); } catch {}
+            const recorded = Array.isArray(s.pluginPackages) ? s.pluginPackages : [];
+            const installedFor = x => {
+              if (recorded.some(p => p.project === x.project_id)) return true;
+              const keys = [x.slug, x.title].filter(Boolean).map(v => String(v).toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+              return installed.some(f => { const name = f.filename.toLowerCase().replace(/\.jar$/, '').replace(/[^a-z0-9]/g, ''); return keys.some(k => name.startsWith(k)); });
+            };
+            return json(res, 200, { hits: (data.hits || []).map(x => ({ id: x.project_id, slug: x.slug, title: x.title, description: x.description, author: x.author, downloads: x.downloads, icon: x.icon_url, installed: installedFor(x), url: `https://modrinth.com/plugin/${x.slug}` })), installed, searchError });
+          } catch (e) { throw new HttpError(502, 'Modrinth search failed: ' + e.message); }
+        }
+        if (req.method === 'POST') {
+          if (r.proc || r.status !== 'offline') throw new HttpError(409, 'Stop the server before installing a plugin');
+          const b = await readJSONBody(req), project = String(b.project || '').trim();
+          const chosenLoader = String(b.loader || loader), gameVersion = String(b.gameVersion || '');
+          const allowed = s.egg === 'paper' ? ['paper', 'spigot', 'bukkit'] : ['velocity'];
+          if (!allowed.includes(chosenLoader)) throw new HttpError(400, 'Loader is not supported by this server');
+          if (gameVersion && !/^\d+(?:\.\d+){1,3}$/.test(gameVersion)) throw new HttpError(400, 'Invalid Minecraft version');
+          if (Array.isArray(s.pluginPackages) && s.pluginPackages.some(x => x.project === project)) throw new HttpError(409, 'This Modrinth plugin is already installed');
+          if (!/^[A-Za-z0-9_-]{2,64}$/.test(project)) throw new HttpError(400, 'Invalid Modrinth project');
+          const mcVersion = gameVersion;
+          const url = new URL(`https://api.modrinth.com/v2/project/${encodeURIComponent(project)}/version`);
+          url.searchParams.set('loaders', JSON.stringify([chosenLoader]));
+          if (mcVersion && mcVersion !== 'latest' && /^\d+(?:\.\d+){1,3}$/.test(mcVersion)) url.searchParams.set('game_versions', JSON.stringify([mcVersion]));
+          let versions;
+          try { versions = await U.getJSON(url.toString(), { headers }); } catch (e) { throw new HttpError(502, 'Could not load compatible Modrinth versions: ' + e.message); }
+          const version = Array.isArray(versions) && versions.find(v => v.status === 'listed' && Array.isArray(v.loaders) && v.loaders.includes(chosenLoader) && Array.isArray(v.files) && v.files.some(f => /\.jar$/i.test(String(f.filename || ''))));
+          if (!version) throw new HttpError(404, `No compatible ${chosenLoader} plugin version with a .jar file was found`);
+          const file = version.files.find(f => f.primary && /\.jar$/i.test(String(f.filename || ''))) || version.files.find(f => /\.jar$/i.test(String(f.filename || '')));
+          let downloadUrl; try { downloadUrl = new URL(file.url); } catch { throw new HttpError(400, 'Modrinth download URL is invalid'); }
+          if (downloadUrl.protocol !== 'https:' || !['cdn.modrinth.com', 'cdn-raw.modrinth.com'].includes(downloadUrl.hostname)) throw new HttpError(400, 'Modrinth download host is not allowed');
+          const filename = path.basename(String(file.filename || '')).replace(/[^A-Za-z0-9._+-]/g, '_');
+          if (!filename || !filename.toLowerCase().endsWith('.jar')) throw new HttpError(400, 'Modrinth file is not a .jar');
+          const dir = safe(s.id, 'plugins'), dest = safe(s.id, 'plugins/' + filename, false);
+          fs.mkdirSync(dir, { recursive: true });
+          if (fs.existsSync(dest)) throw new HttpError(409, 'A plugin with this filename is already installed');
+          const temp = path.join(os.tmpdir(), 'drix-plugin-' + rid() + '.jar');
+          try {
+            await U.download(downloadUrl.toString(), temp, null, { headers, timeout: 60000 });
+            const size = fs.statSync(temp).size;
+            if (!size || size > 100 * 1024 * 1024) throw new Error('Plugin file is empty or exceeds 100 MB');
+            await diskGuard(s, size);
+            fs.renameSync(temp, dest);
+            if (!Array.isArray(s.pluginPackages)) s.pluginPackages = [];
+            s.pluginPackages.push({ project, slug: String(b.slug || '').slice(0, 100), title: String(b.title || '').slice(0, 120), loader: chosenLoader, gameVersion: gameVersion || '', filename, version: version.version_number, installedAt: Date.now() });
+            save(); sampleDisk();
+            act(s.id, 'server:plugin.install', `Modrinth plugin installed: ${filename}`, req);
+            return json(res, 200, { ok: true, filename, version: version.version_number });
+          } catch (e) { throw new HttpError(400, 'Plugin install failed: ' + e.message); }
+          finally { fs.rmSync(temp, { force: true }); }
+        }
+        if (req.method === 'DELETE') {
+          if (r.proc || r.status !== 'offline') throw new HttpError(409, 'Stop the server before removing a plugin');
+          const filename = String(q.get('filename') || '');
+          if (path.basename(filename) !== filename || !/^[A-Za-z0-9._+-]+\.jar$/i.test(filename)) throw new HttpError(400, 'Invalid plugin filename');
+          const file = safe(s.id, 'plugins/' + filename);
+          if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new HttpError(404, 'Installed plugin not found');
+          fs.unlinkSync(file);
+          if (Array.isArray(s.pluginPackages)) { s.pluginPackages = s.pluginPackages.filter(x => x.filename !== filename); save(); }
+          sampleDisk(); act(s.id, 'server:plugin.remove', `Plugin removed: ${filename}`, req);
+          return json(res, 200, { ok: true, filename });
+        }
+      }
+
       if (a === 'github') {
+        if (Eggs.get(s.egg).minecraft) throw new HttpError(400, 'GitHub uploader is unavailable for Minecraft eggs');
         if (req.method === 'GET') return json(res, 200, s.github || { repo: '', branch: 'main', folder: 'github-app', autoSync: false });
         if (req.method === 'POST') {
           if (r.proc || r.status !== 'offline') throw new HttpError(409, 'Hentikan server sebelum clone atau ubah konfigurasi GitHub');
@@ -1328,16 +1549,54 @@ function start(opts = {}) {
         }
         if (b.op === 'decompress') {
           const zf = safe(s.id, b.file);
-          if (!fs.existsSync(zf) || !fs.statSync(zf).isFile()) throw new HttpError(400, 'Fail zip tidak ditemui');
+          if (!fs.existsSync(zf) || !fs.statSync(zf).isFile()) throw new HttpError(400, 'Archive file not found');
+          const archiveName = String(b.file || '').toLowerCase();
+          const zipArchive = /\.(?:zip|mcpack|mcaddon)$/.test(archiveName);
+          const tarArchive = /\.(?:tar|tgz|tar\.gz|tz|tar\.z|tbz2|tar\.bz2|txz|tar\.xz)$/.test(archiveName);
+          if (!zipArchive && !tarArchive) throw new HttpError(400, 'Unsupported archive format');
           const dest = safe(s.id, b.dest === undefined ? path.posix.dirname(String(b.file)) : b.dest);
           const lim = s.limits && s.limits.disk ? s.limits.disk * 1048576 : 0;
           r.disk = await U.dirSize(base);
           const maxBytes = lim ? Math.max(1, lim - r.disk) : 4e9;
           fs.mkdirSync(dest, { recursive: true });
           let n;
-          try { n = await U.unzipFile(zf, dest, { maxBytes }); }
-          catch (e) { throw new HttpError(/melebihi had/.test(e.message) ? 507 : 400, 'Gagal ekstrak: ' + e.message); }
-          act(s.id, 'server:file.decompress', `${relOf(zf)} diekstrak (${n} fail)`, req);
+          try {
+            if (zipArchive) n = await U.unzipFile(zf, dest, { maxBytes });
+            else {
+              const listing = spawnSync('tar', ['-tf', zf], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, timeout: 20000 });
+              if (listing.error) throw listing.error;
+              if (listing.status !== 0) throw new Error(String(listing.stderr || 'Could not read TAR archive').trim());
+              const entries = listing.stdout.split('\n').filter(Boolean);
+              if (!entries.length || entries.length > 50000) throw new Error('Archive is empty or has too many entries');
+              for (const entry of entries) {
+                const rel = entry.replace(/\\/g, '/').replace(/^\.\//, '');
+                if (!rel || path.posix.isAbsolute(rel) || path.posix.normalize(rel) === '..' || path.posix.normalize(rel).startsWith('../')) throw new Error('Archive contains an unsafe path');
+              }
+              const verbose = spawnSync('tar', ['-tvf', zf], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, timeout: 20000 });
+              if (verbose.error) throw verbose.error;
+              if (verbose.status !== 0 || verbose.stdout.split('\n').filter(Boolean).some(line => !['-', 'd'].includes(line[0]))) throw new Error('Links or special files in TAR archives are not allowed');
+              const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'drix-unarchive-'));
+              try {
+                const unpacked = spawnSync('tar', ['-xf', zf, '-C', staging, '--no-same-owner', '--no-same-permissions'], { encoding: 'utf8', maxBuffer: 2 * 1024 * 1024, timeout: 60000 });
+                if (unpacked.error) throw unpacked.error;
+                if (unpacked.status !== 0) throw new Error(String(unpacked.stderr || 'Could not extract TAR archive').trim());
+                const size = await U.dirSize(staging);
+                if (size > maxBytes) throw new Error('Archive exceeds disk limit');
+                const copyTree = (from, relative = '') => {
+                  for (const ent of fs.readdirSync(from, { withFileTypes: true })) {
+                    const rel = relative ? relative + '/' + ent.name : ent.name;
+                    if (ent.isSymbolicLink() || (!ent.isDirectory() && !ent.isFile())) throw new Error('Special files in TAR archives are not allowed');
+                    const target = safe(s.id, path.posix.join(String(b.dest === undefined ? path.posix.dirname(String(b.file)) : b.dest), rel), false);
+                    const source = path.join(from, ent.name);
+                    if (ent.isDirectory()) { fs.mkdirSync(target, { recursive: true }); copyTree(source, rel); }
+                    else { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.copyFileSync(source, target); n++; }
+                  }
+                };
+                n = 0; copyTree(staging);
+              } finally { fs.rmSync(staging, { recursive: true, force: true }); }
+            }
+          } catch (e) { throw new HttpError(/exceeds disk limit|melebihi had/i.test(e.message) ? 507 : 400, 'Unarchive failed: ' + e.message); }
+          act(s.id, 'server:file.decompress', `${relOf(zf)} unarchived (${n} files)`, req);
           sampleDisk();
           return json(res, 200, { ok: true, count: n });
         }

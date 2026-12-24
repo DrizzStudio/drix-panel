@@ -6,6 +6,8 @@ function aParse() {
   if (h[0] === 'servers') { if (h[1] === 'new') return { page: 'server-form', id: null }; if (h[1]) return { page: 'server-form', id: h[1] }; return { page: 'servers' }; }
   if (h[0] === 'users') return { page: 'users' };
   if (h[0] === 'smtp') return { page: 'smtp' };
+  if (h[0] === 'eggs') return { page: 'eggs' };
+  if (h[0] === 'nodes') return { page: 'nodes' };
   if (h[0] === 'language') return { page: 'language' };
   return { page: 'overview' };
 }
@@ -13,7 +15,7 @@ function aRoute() {
   R = { page: 'admin' }; AR = aParse(); closeStream();
   const nav = AR.page === 'server-form' ? 'servers' : AR.page;
   document.querySelectorAll('.navlinks a').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
-  ({ overview: aOverview, servers: aServers, 'server-form': aServerForm, users: aUsers, smtp: aSmtp, language: aLanguage })[AR.page]();
+  ({ overview: aOverview, servers: aServers, 'server-form': aServerForm, users: aUsers, smtp: aSmtp, eggs: aEggs, nodes: aNodes, language: aLanguage })[AR.page]();
 }
 const aLimit = (v, unit) => (v ? v + (unit || '') : '∞');
 
@@ -45,6 +47,27 @@ async function testSmtp() {
   try { await post('/admin/smtp/test', { to }); toast('Test email sent to ' + to); } catch (e) { fail(e); }
 }
 
+/* ---------- egg import ---------- */
+async function aEggs() {
+  $('#view').innerHTML = `<div class="page"><div class="phead"><div><h1>Eggs</h1><div class="mut">Import a server egg from a JSON file</div></div></div><section class="card pad" style="max-width:760px"><h3>Import egg JSON</h3><div class="hint">Supports Pterodactyl egg exports and Drix Panel egg JSON. Imported eggs become available when creating a server.</div><label for="egg-json" style="margin-top:14px">Egg file (.json)</label><input id="egg-json" type="file" accept=".json,application/json"><label for="egg-import-name">Egg name</label><input id="egg-import-name" maxlength="80" placeholder="Name shown in server creation"><div style="margin-top:14px"><button id="egg-import" class="btn primary" onclick="importEggFile()">Import egg</button></div><div id="egg-import-result" class="hint" style="margin-top:12px"></div></section><section class="card" style="margin-top:14px"><div id="egg-list" class="nofile">Loading eggs…</div></section></div>`;
+  $('#egg-json').onchange = async () => { const f = $('#egg-json').files && $('#egg-json').files[0]; if (!f) return; try { let data = JSON.parse(await f.text()); if (data.attributes) data = data.attributes; if (Array.isArray(data.eggs) && data.eggs[0]) data = data.eggs[0].attributes || data.eggs[0]; if (!$('#egg-import-name').value.trim()) $('#egg-import-name').value = String(data.name || ''); } catch {} };
+  try { const eggs = await api('/eggs'); $('#egg-list').innerHTML = eggs.map(e => `<div class="ar"><div><b>${esc(e.name)}</b><div class="mut" style="font-size:12px">${esc(e.id)} · ${esc(e.description || '')}</div></div><code>${esc(e.image)}</code><span>${esc(e.proto.toUpperCase())} · port ${esc(e.defaultPort)}</span><span>${e.installs ? 'Installer available' : 'Manual install'}</span></div>`).join(''); }
+  catch (e) { $('#egg-list').textContent = e.message; }
+}
+async function importEggFile() {
+  const input = $('#egg-json'), result = $('#egg-import-result'), file = input.files && input.files[0];
+  if (!file) { result.textContent = 'Choose a .json egg file first.'; return; }
+  if (file.size > 1_500_000) { result.textContent = 'Egg JSON is too large (maximum 1.5 MB).'; return; }
+  try {
+    const egg = JSON.parse(await file.text());
+    const eggName = $('#egg-import-name').value.trim();
+    if (eggName) egg.name = eggName;
+    const saved = await post('/admin/eggs/import', { egg });
+    result.textContent = `Imported ${saved.name} (${saved.id}). It is now available in server creation.`;
+    toast('Egg imported'); aEggs();
+  } catch (e) { result.textContent = e.message; }
+}
+
 /* ---------- overview ---------- */
 async function aOverview() {
   $('#view').innerHTML = `<div class="page"><div class="phead"><div><h1>Overview</h1><div class="mut">Panel overview</div></div>
@@ -68,6 +91,16 @@ async function aOverview() {
       <div class="pubrow"><span class="mut">Admin:</span> <code>${esc(adminUrl)}</code><button class="btn sm" onclick="copy('${esc(adminUrl)}')">Copy</button></div>
       ${d.tunnel.provider === 'localtunnel' ? `<div style="font-size:12px;opacity:.85">First-time visitors see "Tunnel Password"${d.tunnel.password ? `: <code>${esc(d.tunnel.password)}</code>` : ''}.</div>` : ''}</div>`;
   }
+}
+
+/* ---------- nodes ---------- */
+async function aNodes() {
+  $('#view').innerHTML = `<div class="page"><div class="phead"><div><h1>Nodes</h1><div class="mut">Compute hosts managed by this panel</div></div></div><div id="node-view" class="nofile">Loading node information…</div></div>`;
+  try {
+    const [sys, overview, servers] = await Promise.all([api('/system'), api('/admin/overview'), api('/servers')]);
+    const running = servers.filter(s => s.status === 'running').length;
+    $('#node-view').innerHTML = `<section class="card pad" style="margin-bottom:14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><div class="mut" style="font-size:12px">LOCAL NODE</div><h2 style="margin:2px 0">${esc(sys.host)}</h2><div class="hint">${esc(sys.platform)} / ${esc(sys.arch)} · Node.js panel host</div></div><span class="pill running"><i class="dot running"></i>Online</span></div><div class="ustat" style="margin-top:16px"><div class="card pad"><div class="sl">CPU</div><div class="big">${sys.cpus}</div><div class="mut">${esc(sys.load.toFixed(2))} load average</div></div><div class="card pad"><div class="sl">Memory</div><div class="big">${fmt(sys.total - sys.free)}</div><div class="mut">used of ${fmt(sys.total)}</div></div><div class="card pad"><div class="sl">Servers</div><div class="big">${servers.length}</div><div class="mut">${running} running</div></div><div class="card pad"><div class="sl">Docker</div><div class="big">${overview.docker && overview.docker.available ? 'Available' : 'Unavailable'}</div><div class="mut">${esc(overview.docker && overview.docker.version ? 'v' + overview.docker.version : (overview.docker && overview.docker.error) || 'No Docker runtime detected')}</div></div></div></section><section class="card"><div class="phead" style="padding:14px 16px 0"><div><h3>Servers on this node</h3><div class="mut">All current servers run on the local panel host.</div></div></div>${servers.length ? servers.map(s => `<div class="card pad" style="margin:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px"><b>${esc(s.name)}</b><div class="mut" style="font-size:12px">${esc(s.eggName)} · ${esc(s.ownerEmail)}</div></div><code>${esc(addrOf(s))}</code><span class="pill ${s.status}"><i class="dot ${s.status}"></i>${esc(s.status)}</span><a class="btn sm" href="#/servers/${s.id}">Manage</a></div>`).join('') : '<div class="nofile">No servers assigned to this node yet.</div>'}</section><div class="hint" style="margin-top:12px">Remote nodes are not connected in this panel build. This view shows the machine that runs Drix Panel.</div>`;
+  } catch (e) { $('#node-view').textContent = e.message; }
 }
 
 /* ---------- servers ---------- */
