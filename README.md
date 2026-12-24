@@ -1,6 +1,9 @@
 # Drix Panel
 
 Panel server ringan gaya Pterodactyl. Tiada dependency, satu arahan terus siap.
+```bash
+npx github:DrizzStudio/Drix-panel
+```
 
 ```bash
 node bin/cli.js              # terus bagi LINK AWAM (https) yang boleh dibuka dari mana-mana internet
